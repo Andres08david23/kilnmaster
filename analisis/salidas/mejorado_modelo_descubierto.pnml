@@ -1,0 +1,141 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<pnml>
+  <net id="imdf_net_1795811300.0553253" type="http://www.pnml.org/version-2009/grammar/pnmlcoremodel">
+    <name>
+      <text>imdf_net_1795811300.0553253</text>
+    </name>
+    <page id="n0">
+      <place id="p_3">
+        <name>
+          <text>p_3</text>
+        </name>
+      </place>
+      <place id="p_7">
+        <name>
+          <text>p_7</text>
+        </name>
+      </place>
+      <place id="source">
+        <name>
+          <text>source</text>
+        </name>
+        <initialMarking>
+          <text>1</text>
+        </initialMarking>
+      </place>
+      <place id="sink">
+        <name>
+          <text>sink</text>
+        </name>
+      </place>
+      <place id="p_4">
+        <name>
+          <text>p_4</text>
+        </name>
+      </place>
+      <place id="p_5">
+        <name>
+          <text>p_5</text>
+        </name>
+      </place>
+      <place id="p_6">
+        <name>
+          <text>p_6</text>
+        </name>
+      </place>
+      <place id="p_8">
+        <name>
+          <text>p_8</text>
+        </name>
+      </place>
+      <place id="p_9">
+        <name>
+          <text>p_9</text>
+        </name>
+      </place>
+      <place id="p_10">
+        <name>
+          <text>p_10</text>
+        </name>
+      </place>
+      <transition id="f5c94a7b-86ff-436d-b051-f2694668a5ad">
+        <name>
+          <text>Entrar_Z1</text>
+        </name>
+      </transition>
+      <transition id="433aa84f-56bb-4fb8-af0f-105f46ff9d42">
+        <name>
+          <text>Descargar</text>
+        </name>
+      </transition>
+      <transition id="0707b896-96d3-469f-870d-ccb8203a46c1">
+        <name>
+          <text>Cargar_vagon</text>
+        </name>
+      </transition>
+      <transition id="c2f5c5a7-740a-429b-91ae-2ef300b6741d">
+        <name>
+          <text>Enfriar</text>
+        </name>
+      </transition>
+      <transition id="5b9aab76-50f8-4f1d-ad25-1f51554eee51">
+        <name>
+          <text>Precalentar</text>
+        </name>
+      </transition>
+      <transition id="e1c15c0d-d367-490b-8937-4ba50859f313">
+        <name>
+          <text>Cocer</text>
+        </name>
+      </transition>
+      <transition id="skip_1">
+        <name>
+          <text>skip_1</text>
+        </name>
+        <toolspecific tool="ProM" version="6.4" activity="$invisible$" localNodeID="a5020ec5-d26b-4365-8175-564d3abb39eb"/>
+      </transition>
+      <transition id="0b98aeba-391f-487f-a773-b2b3e81f2d3e">
+        <name>
+          <text>Reparar_vagon</text>
+        </name>
+      </transition>
+      <transition id="b690580c-f06b-4b5e-9ed6-2ecf63a4b5e6">
+        <name>
+          <text>Salir_horno</text>
+        </name>
+      </transition>
+      <transition id="fe729e97-5aa8-4377-8e30-03ca17c5c7c5">
+        <name>
+          <text>Clasificar_ladrillo</text>
+        </name>
+      </transition>
+      <arc id="140458762438144" source="p_7" target="0b98aeba-391f-487f-a773-b2b3e81f2d3e"/>
+      <arc id="140458762439040" source="0b98aeba-391f-487f-a773-b2b3e81f2d3e" target="p_8"/>
+      <arc id="140458762438032" source="0707b896-96d3-469f-870d-ccb8203a46c1" target="p_3"/>
+      <arc id="140458762438928" source="skip_1" target="p_8"/>
+      <arc id="140458762437920" source="p_4" target="5b9aab76-50f8-4f1d-ad25-1f51554eee51"/>
+      <arc id="140458762438816" source="p_7" target="skip_1"/>
+      <arc id="140458762439712" source="433aa84f-56bb-4fb8-af0f-105f46ff9d42" target="sink"/>
+      <arc id="140458762437808" source="p_3" target="f5c94a7b-86ff-436d-b051-f2694668a5ad"/>
+      <arc id="140458762438704" source="p_6" target="c2f5c5a7-740a-429b-91ae-2ef300b6741d"/>
+      <arc id="140458762439600" source="p_10" target="433aa84f-56bb-4fb8-af0f-105f46ff9d42"/>
+      <arc id="140458762438592" source="e1c15c0d-d367-490b-8937-4ba50859f313" target="p_6"/>
+      <arc id="140458762437696" source="c2f5c5a7-740a-429b-91ae-2ef300b6741d" target="p_7"/>
+      <arc id="140458762439488" source="fe729e97-5aa8-4377-8e30-03ca17c5c7c5" target="p_10"/>
+      <arc id="140458764187088" source="source" target="0707b896-96d3-469f-870d-ccb8203a46c1"/>
+      <arc id="140458762438480" source="p_5" target="e1c15c0d-d367-490b-8937-4ba50859f313"/>
+      <arc id="140458762439376" source="p_9" target="fe729e97-5aa8-4377-8e30-03ca17c5c7c5"/>
+      <arc id="140458762438368" source="5b9aab76-50f8-4f1d-ad25-1f51554eee51" target="p_5"/>
+      <arc id="140458762439264" source="b690580c-f06b-4b5e-9ed6-2ecf63a4b5e6" target="p_9"/>
+      <arc id="140458762438256" source="f5c94a7b-86ff-436d-b051-f2694668a5ad" target="p_4"/>
+      <arc id="140458762439152" source="p_8" target="b690580c-f06b-4b5e-9ed6-2ecf63a4b5e6"/>
+    </page>
+    <finalmarkings>
+      <marking>
+        <place idref="sink">
+          <text>1</text>
+        </place>
+      </marking>
+    </finalmarkings>
+  </net>
+</pnml>

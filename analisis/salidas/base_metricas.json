@@ -1,0 +1,176 @@
+{
+  "log": "analisis/logs/base.csv",
+  "casos": 300,
+  "eventos": 2373,
+  "variantes": 4,
+  "top_variantes": [
+    {
+      "casos": 186,
+      "traza": "Cargar_vagon -> Entrar_Z1 -> Precalentar -> Cocer -> Enfriar -> Salir_horno -> Clasificar_ladrillo -> Descargar"
+    },
+    {
+      "casos": 47,
+      "traza": "Cargar_vagon -> Entrar_Z1 -> Precalentar -> Reparar_vagon -> Salir_horno -> Clasificar_ladrillo -> Descargar"
+    },
+    {
+      "casos": 47,
+      "traza": "Cargar_vagon -> Entrar_Z1 -> Precalentar -> Cocer -> Reparar_vagon -> Salir_horno -> Clasificar_ladrillo -> Descargar"
+    },
+    {
+      "casos": 20,
+      "traza": "Cargar_vagon -> Entrar_Z1 -> Precalentar -> Cocer -> Enfriar -> Reparar_vagon -> Salir_horno -> Clasificar_ladrillo -> Descargar"
+    }
+  ],
+  "process_tree": "->( 'Cargar_vagon', 'Entrar_Z1', 'Precalentar', 'Cocer', 'Enfriar', X( tau, 'Reparar_vagon' ), 'Salir_horno', 'Clasificar_ladrillo', 'Descargar' )",
+  "process_tree_sin_ruido": "->( 'Cargar_vagon', 'Entrar_Z1', 'Precalentar', X( tau, ->( 'Cocer', X( tau, 'Enfriar' ) ) ), X( tau, 'Reparar_vagon' ), 'Salir_horno', 'Clasificar_ladrillo', 'Descargar' )",
+  "descubrimiento": {
+    "DFG": {
+      "actividades": 9,
+      "arcos": 11
+    },
+    "Alpha": {
+      "transiciones": 9,
+      "lugares": 12,
+      "arcos": 23
+    },
+    "Heuristic": {
+      "actividades": 9,
+      "arcos": 11
+    },
+    "Inductive": {
+      "transiciones_visibles": 9,
+      "lugares": 10,
+      "arcos": 20
+    }
+  },
+  "conformidad": {
+    "fitness_tokens": 0.9632669011332552,
+    "trazas_que_ajustan": 68.66666666666667,
+    "fitness_alineamientos": 0.9465744814582024,
+    "precision": 0.956979405034325,
+    "casos_con_desvio": 114,
+    "casos": 300
+  },
+  "movimientos": {
+    "log: Reparar_vagon": 114,
+    "modelo: Enfriar": 94,
+    "modelo: Cocer": 47
+  },
+  "ejemplos_desvio": [
+    {
+      "caso": "VAG-0001",
+      "traza": "Cargar_vagon -> Entrar_Z1 -> Precalentar -> Reparar_vagon -> Salir_horno -> Clasificar_ladrillo -> Descargar",
+      "resultado": "Fisurado"
+    },
+    {
+      "caso": "VAG-0003",
+      "traza": "Cargar_vagon -> Entrar_Z1 -> Precalentar -> Cocer -> Enfriar -> Reparar_vagon -> Salir_horno -> Clasificar_ladrillo -> Descargar",
+      "resultado": "Fisurado"
+    },
+    {
+      "caso": "VAG-0004",
+      "traza": "Cargar_vagon -> Entrar_Z1 -> Precalentar -> Cocer -> Reparar_vagon -> Salir_horno -> Clasificar_ladrillo -> Descargar",
+      "resultado": "Fisurado"
+    }
+  ],
+  "desempeno": {
+    "cuello_de_botella": "Entrar_Z1",
+    "espera_total_cuello_min": 188.2,
+    "tabla": [
+      {
+        "concept:name": "Entrar_Z1",
+        "casos": 300,
+        "servicio_medio": 0.0,
+        "espera_media": 0.63,
+        "espera_total": 188.2
+      },
+      {
+        "concept:name": "Salir_horno",
+        "casos": 300,
+        "servicio_medio": 0.0,
+        "espera_media": 0.47,
+        "espera_total": 142.4
+      },
+      {
+        "concept:name": "Enfriar",
+        "casos": 206,
+        "servicio_medio": 0.53,
+        "espera_media": 0.43,
+        "espera_total": 87.6
+      },
+      {
+        "concept:name": "Reparar_vagon",
+        "casos": 114,
+        "servicio_medio": 0.6,
+        "espera_media": 0.14,
+        "espera_total": 16.0
+      },
+      {
+        "concept:name": "Cocer",
+        "casos": 253,
+        "servicio_medio": 0.62,
+        "espera_media": 0.06,
+        "espera_total": 15.2
+      },
+      {
+        "concept:name": "Cargar_vagon",
+        "casos": 300,
+        "servicio_medio": 0.2,
+        "espera_media": 0.0,
+        "espera_total": 0.0
+      },
+      {
+        "concept:name": "Clasificar_ladrillo",
+        "casos": 300,
+        "servicio_medio": 0.2,
+        "espera_media": 0.0,
+        "espera_total": 0.0
+      },
+      {
+        "concept:name": "Descargar",
+        "casos": 300,
+        "servicio_medio": 0.0,
+        "espera_media": 0.0,
+        "espera_total": 0.0
+      },
+      {
+        "concept:name": "Precalentar",
+        "casos": 300,
+        "servicio_medio": 0.7,
+        "espera_media": 0.0,
+        "espera_total": 0.0
+      }
+    ],
+    "ciclo_medio_min": 3.7186666666666666,
+    "ciclo_max_min": 5.9,
+    "recurso_mas_cargado": "Zona_1",
+    "uso_recurso_max_min": 211.1,
+    "uso_recursos_min": {
+      "Zona_1": 211.1,
+      "Operario": 188.4,
+      "Zona_2": 157.3,
+      "Zona_4": 109.4,
+      "Vagon_1": 0.0,
+      "Vagon_4": 0.0,
+      "Vagon_3": 0.0,
+      "Vagon_2": 0.0,
+      "Vagon_5": 0.0
+    },
+    "duracion_total_min": 257.8,
+    "casos_por_hora": 69.82156710628394
+  },
+  "pregunta_guia": {
+    "espera_media_por_token_min": {
+      "Entrar_Z1": 0.63,
+      "Cocer": 0.06,
+      "Enfriar": 0.43,
+      "Salir_horno": 0.47
+    },
+    "danos_total": 114,
+    "danos_esperados_por_B": 92.72999999999999,
+    "binomial_p": 0.008682563192238497,
+    "danos_durante_servicio": 90,
+    "danos_durante_espera": 24,
+    "espera_media_antes_del_dano_min": 0.6666666666666666
+  }
+}

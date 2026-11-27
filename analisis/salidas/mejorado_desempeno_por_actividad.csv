@@ -1,0 +1,10 @@
+concept:name,casos,servicio_medio,espera_media,espera_total
+Entrar_Z1,300,0.0,0.41,122.1
+Enfriar,220,0.55,0.22,49.3
+Salir_horno,300,0.0,0.15,44.6
+Cocer,263,0.65,0.05,14.1
+Reparar_vagon,100,0.6,0.06,6.0
+Cargar_vagon,300,0.2,0.0,0.0
+Clasificar_ladrillo,300,0.2,0.0,0.0
+Descargar,300,0.0,0.0,0.0
+Precalentar,300,0.64,0.0,0.0
