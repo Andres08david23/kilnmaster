@@ -10,7 +10,7 @@ const W = 640, H = 400;
 const X0 = (ANCHO - W) / 2, Y0 = (ALTO - H) / 2 + 14;
 const F = (px, color = COLOR_PANEL.texto, extra = {}) => ({ fontFamily: 'monospace', fontSize: `${px}px`, color, ...extra });
 const DESLIZ = { sx: X0 + 30, sy: Y0 + 336, sw: 300 };
-const PESTANAS = [['matriz', 'Matriz'], ['transitorio', 'Transitorio'], ['ck', 'Chapman-K']];
+const PESTANAS = [['matriz', 'Matriz'], ['transitorio', 'Transitorio'], ['ck', 'Chapman-K'], ['largo', 'Largo plazo'], ['datos', 'Datos partida']];
 
 export class PanelMarkov extends Phaser.Scene {
   constructor() { super('PanelMarkov'); }
@@ -96,7 +96,7 @@ export class PanelMarkov extends Phaser.Scene {
     if (c) dibujarInsigniaMarkov(this.g, X0 + W - 96, Y0 + 52, c.estado, { r: 9 });
     const conN = this.pestana === 'transitorio';
     this.knob.setVisible(conN); if (conN) this.zonaN.setInteractive(); else this.zonaN.disableInteractive();
-    ({ matriz: () => this.vistaMatriz(), transitorio: () => this.vistaTransitorio(), ck: () => this.vistaCK() })[this.pestana]();
+    ({ matriz: () => this.vistaMatriz(), transitorio: () => this.vistaTransitorio(), ck: () => this.vistaCK(), largo: () => this.vistaLargo(), datos: () => this.vistaDatos() })[this.pestana]();
   }
 
   // ---- Pestaña Matriz: mapa de calor de P con la fila del estado actual resaltada ----
@@ -185,4 +185,58 @@ export class PanelMarkov extends Phaser.Scene {
     for (let i = 1; i <= 5; i++) this.boton(X0 + 224 + i * 26, Y0 + 326, String(i), () => { this.nCK = i; this.dibujar(); }, this.nCK === i ? '#3b7dd8' : '#4a5260');
   }
 
+  // ---- Pestaña Largo plazo: clasificación, N, t, B y calculadora de dimensionamiento ----
+  vistaLargo() {
+    const M = this.M;
+    const cl = this.cadena.clasificar(M);
+    const a = this.cadena.absorcion(M);
+    this.t(X0 + 16, Y0 + 72, 'Estado         Clase  Tipo         Periodo', F(10, '#ffd34a'));
+    cl.estados.forEach((e, i) => this.t(X0 + 16, Y0 + 88 + i * 14,
+      `${e.estado.padEnd(14)} ${String(e.clase).padStart(3)}    ${(e.absorbente ? 'absorbente' : e.recurrente ? 'recurrente' : 'transitorio').padEnd(12)} ${e.periodo ?? '-'}`, F(10, hex(COLOR_MARKOV[e.estado]))));
+    this.t(X0 + 16, Y0 + 176, `Irreducible: ${cl.irreducible ? 'sí' : 'no'} · Ergódica: ${cl.ergodica ? 'sí' : 'no'} → no hay π único;\nse usa la absorción: N = (I − Q)⁻¹, t = N·1, B = N·R`, F(10, COLOR_PANEL.tenue));
+    const filas = a.transitorios.map((e, i) => `${ABREV_MARKOV[e]}  N=[${a.N[i].map((x) => x.toFixed(3)).join(' ')}]  t=${a.t[i].toFixed(3)}`);
+    this.t(X0 + 16, Y0 + 212, filas.join('\n'), F(10, COLOR_PANEL.texto, { lineSpacing: 2 }));
+    this.t(X0 + 16, Y0 + 262, '      B:  Conforme  Fisurado  Sobrecocido', F(10, '#ffd34a'));
+    a.B.forEach((f, i) => this.t(X0 + 16, Y0 + 276 + i * 13, `${ABREV_MARKOV[a.transitorios[i]].padEnd(8)}  ${f.map((x) => x.toFixed(4).padStart(8)).join('  ')}`, F(10)));
+    // observado en la partida
+    const r = this.sim.resumenFase2();
+    const tot = r.totalClasificados || 1;
+    this.t(X0 + 330, Y0 + 72, 'Partida: resultados vs B(Precalentando)', F(10, '#ffd34a'));
+    this.objs.push(...dibujarBarras(this, this.g, X0 + 360, Y0 + 92, 250, 110, ['Conforme', 'Fisurado', 'Sobrecocido'].map((e, j) => ({ etiqueta: ABREV_MARKOV[e], valor: a.B[0][j], valor2: r.resultados[e] / tot, color: COLOR_MARKOV[e] })), { segunda: true }));
+    this.t(X0 + 330, Y0 + 226, `color = B teórico · blanco = observado (${r.totalClasificados} cargas)\npasos en horno: ${r.pasosMedios.toFixed(2)} (sin espera ${r.pasosUtilesMedios.toFixed(2)}) · t = ${r.t.toFixed(2)}`, F(9, COLOR_PANEL.tenue));
+    // calculadora de dimensionamiento
+    const d = this.sim.dimensionar(this.lotes);
+    this.g.lineStyle(1, COLOR_PANEL.borde, 1); this.g.strokeRect(X0 + 326, Y0 + 258, 302, 132);
+    this.t(X0 + 334, Y0 + 262, 'Dimensionamiento (con B y t)', F(10, '#ffd34a'));
+    this.boton(X0 + 334, Y0 + 280, '−5', () => { this.lotes = Math.max(5, this.lotes - 5); this.dibujar(); });
+    this.t(X0 + 372, Y0 + 283, `${this.lotes} cargas por turno`, F(10));
+    this.boton(X0 + 520, Y0 + 280, '+5', () => { this.lotes = Math.min(60, this.lotes + 5); this.dibujar(); });
+    this.t(X0 + 334, Y0 + 304, `Esperado: ${d.conformes.toFixed(1)} conformes · ${d.fisurados.toFixed(1)} fisurados · ${d.sobrecocidos.toFixed(1)} sobrecocidos\n→ ${d.reparaciones.toFixed(1)} vagones a reparar por turno\n   (cada reparación deja el vagón fuera del circuito)\nRecomendado: ${d.reservasRecomendadas ? 'tener 1 vagón de reserva' : 'no hace falta reserva'} (patio k = 1)`, F(9, COLOR_PANEL.texto, { lineSpacing: 2 }));
+    const res = this.sim.red.M[this.sim.red.indiceP('Vagon_nuevo')];
+    this.boton(X0 + 334, Y0 + 366, res ? 'Reserva en el patio ✓ (Vagon_nuevo = 1)' : 'Comprar vagón de reserva (−40 pts)', () => { const x = this.sim.comprarVagonReserva(); if (!x.ok) this.subt.setText('✕ ' + x.razon); this.dibujar(); }, res ? '#2e9e5b' : '#a07a1a');
+  }
+
+  // ---- Pestaña Datos de la partida: P estimada, diferencia con P y chi-cuadrado ----
+  vistaDatos() {
+    const chi = this.sim.revisarChi();
+    const est = this.cadena.matrizEstimada();
+    const C = this.sim.conteoMarkov.base;
+    this.t(X0 + 16, Y0 + 74, `P estimada p̂_ij = n_ij / n_i  (${this.cadena.totalTransiciones()} transiciones muestreadas)`, F(10, '#ffd34a'));
+    this.objs.push(...dibujarMapaCalor(this, this.g, X0 + 8, Y0 + 100, est, this.cadena.estados, { celda: 44, alto: 30, conteos: C, fuente: 10 }));
+    const M = this.cadena.matriz(0, null);
+    let difMax = 0;
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 6; j++) if (C[i].some((x) => x > 0)) difMax = Math.max(difMax, Math.abs(est[i][j] - M[i][j]));
+    const x = X0 + 352;
+    this.t(x, Y0 + 100, `máx |p̂ − p| (filas observadas): ${difMax.toFixed(3)}`, F(10));
+    this.t(x, Y0 + 126, 'Prueba chi-cuadrado (α = 0,05)', F(11, '#ffd34a'));
+    this.t(x, Y0 + 146, `χ² = ${chi.chi2.toFixed(3)}\ngl = ${chi.gl}\nvalor p = ${chi.valorP.toFixed(4)}\nn = ${chi.n} transiciones`, F(11, COLOR_PANEL.texto, { lineSpacing: 3 }));
+    this.t(x, Y0 + 224, chi.conclusion, F(10, chi.rechaza ? '#ff9a9a' : '#7fd6a0', { wordWrap: { width: 270 } }));
+    const ret = this.sim.vagones.reduce((s, v) => s + (v.cadena ? v.cadena.pasosRetenidos : 0), 0);
+    this.t(x, Y0 + 280, `Cada muestra de la fila i cuenta en n_ij,\naunque el vagón esté detenido esperando\nun token (retención). Muestras con el\nenfriamiento controlado van aparte.\nPasos retenidos (vagones actuales): ${ret}`, F(9, COLOR_PANEL.tenue, { lineSpacing: 2 }));
+    if (this.sim.conteoMarkov.enfriamiento_controlado) {
+      const ct = this.cadena.chiCuadrado('enfriamiento_controlado');
+      this.t(x, Y0 + 360, `Fila controlada: χ²=${ct.chi2.toFixed(2)}, gl=${ct.gl}, p=${ct.valorP.toFixed(3)}`, F(9, ct.rechaza ? '#ff9a9a' : '#7fd6a0'));
+    }
+    this.g.fillStyle(colorCalor(1), 1);
+  }
 }

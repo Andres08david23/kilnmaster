@@ -31,6 +31,8 @@ export const OPERACION = { molienda: 6, extrusora: 8, cortadora: 5 }; // de inic
 export const PAUSA_REINICIO = 1; // s entre terminar e iniciar de nuevo (inicio automático)
 // Puntaje del GDD (sección 6), en puntos.
 export const PUNTOS = { lote: 100, produccion: 10, quebrado: -50, repararVagon: 30, palabraInvalida: -10, ayuda: -20, intentoBloqueado: -5 };
+// Puntaje de la Fase 2 (GDD, sección 14.5): calidad de la carga y decisiones con el panel de Markov.
+export const PUNTOS_F2 = { conforme: 15, anticipado: 20, enfriamientoATiempo: 10, vagonReserva: -40, dimensionado: 10 };
 // Actividades del Event Log en orden normativo (docs/log.md) y la que aparece cuando un vagón se quiebra.
 export const ACTIVIDADES = ['Cargar_vagon', 'Entrar_Z1', 'Precalentar', 'Cocer', 'Enfriar', 'Salir_horno', 'Clasificar_ladrillo', 'Descargar'];
 export const ACTIVIDAD_REPARAR = 'Reparar_vagon';
@@ -52,6 +54,13 @@ export const LOGROS = {
   esquive: 'Esquivé el bloqueo',
   supervisorProbado: 'Supervisor probado',
   turnoFinal: 'Turno final',
+};
+// Logros nuevos de la Fase 2 (GDD, sección 14.6).
+export const LOGROS_F2 = {
+  anticipado: 'Me anticipé',
+  enfriamientoSabio: 'Enfriamiento sabio',
+  pValidada: 'P validada',
+  bitacora: 'Bitácora completa',
 };
 
 export class Simulacion extends Emisor {
@@ -327,6 +336,34 @@ export class Simulacion extends Emisor {
     this.emit('clasificacion', { id: v.id, resultado, caso: v.caso && v.caso.id });
   }
 
+  // Calculadora de dimensionamiento (panel, pestaña Largo plazo): con t y B de la cadena vigente.
+  dimensionar(lotes) {
+    const a = this.cadenaRef.absorcion(this.cadenaRef.matriz(0, this.varianteMarkov));
+    const B = a.B[0];
+    const rep = lotes * (B[1] + B[2]);
+    return { lotes, conformes: lotes * B[0], fisurados: lotes * B[1], sobrecocidos: lotes * B[2], reparaciones: rep, t: a.t[0], segundosHorno: a.t[0] * this.pasoK, reservasRecomendadas: rep >= 1 ? 1 : 0 };
+  }
+
+  // Compra de un vagón de reserva: devuelve el token Vagon_nuevo al patio (recurso de la red de Petri de la Fase 1).
+  comprarVagonReserva() {
+    const i = this.red.indiceP('Vagon_nuevo');
+    if (this.red.M[i] >= 1) return { ok: false, razon: 'ya hay un vagón de reserva en el patio (k = 1)' };
+    const M = [...this.red.M]; M[i] = 1;
+    this.red.reiniciar(M);
+    this.f2.reservas++;
+    this.sumar(PUNTOS_F2.vagonReserva, 'vagón de reserva comprado');
+    this.emit('reserva', { tokens: 1 });
+    this.emit('radar', this.colorRadar());
+    return { ok: true };
+  }
+
+  // Logro "P validada": chi-cuadrado no rechaza P con al menos 100 transiciones observadas.
+  revisarChi() {
+    const r = this.cadenaRef.chiCuadrado();
+    if (r.n >= 100 && !r.rechaza) this._logro('pValidada');
+    return r;
+  }
+
   // ---- Red de Petri: tokens y disparos ----
   // Vagón que ocupa una posición del circuito (o null).
   vagonEn(pos) {
@@ -564,7 +601,20 @@ export class Simulacion extends Emisor {
   _logro(clave) {
     if (this.logros.has(clave)) return;
     this.logros.add(clave);
-    this.emit('logro', { clave, nombre: LOGROS[clave] });
+    this.emit('logro', { clave, nombre: LOGROS[clave] || LOGROS_F2[clave] });
+  }
+
+  // Resumen de la Fase 2 para Resultados: casos, ciclo medio, resultados frente a B y pasos frente a t.
+  resumenFase2() {
+    const f = this.f2, a = this.cadenaRef.absorcion();
+    const tot = f.resultados.Conforme + f.resultados.Fisurado + f.resultados.Sobrecocido;
+    const media = (l) => (l.length ? l.reduce((x, y) => x + y, 0) / l.length : 0);
+    return {
+      casosCerrados: this.casosCerrados, casosAbiertos: this.casosAbiertos, k: this.k,
+      cicloMedio: media(f.ciclos), resultados: { ...f.resultados }, totalClasificados: tot,
+      B: a.B[0], t: a.t[0], pasosMedios: media(f.pasosHorno), pasosUtilesMedios: media(f.pasosUtiles),
+      chi: this.cadenaRef.chiCuadrado(), esperaZona: { ...f.esperaZona }, anticipados: f.anticipados,
+    };
   }
 
   // Solicitud del jugador (o del inicio automático): ejecutar un evento controlable en una entidad.
