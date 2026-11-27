@@ -20,9 +20,9 @@ import redN2JSON from '../sed/modelos/red_n2.json' with { type: 'json' };
 
 // Tiempos del GDD (sección 7), en segundos de simulación, por turno.
 export const TURNO = {
-  1: { mediaFalla: 60, cocer: 6 },
-  2: { mediaFalla: 45, cocer: 7 },
-  3: { mediaFalla: 30, cocer: 8 },
+  1: { mediaFalla: 120, cocer: 6 }, // las fallas paran toda la línea, por eso son menos frecuentes
+  2: { mediaFalla: 90, cocer: 7 },
+  3: { mediaFalla: 60, cocer: 8 },
 };
 export const OPERACION = { molienda: 6, extrusora: 8, cortadora: 5 }; // de iniciar (I) a terminar (T)
 export const PAUSA_REINICIO = 1; // s entre terminar e iniciar de nuevo (inicio automático)
@@ -213,6 +213,23 @@ export class Simulacion extends Emisor {
     return `${evento} se ejecuta en ${ZONA_EVENTO[evento].join(' o ')} (el vagón está en ${pos})`;
   }
 
+  // Qué hace un clic sobre un vagón (juego rápido): la acción que toca en su estado si está en la estación correcta
+  // (precalentar en Z1, cocer en Z2/Z3, enfriar en Z4, descargar en R1); si no, avanzar a la siguiente posición.
+  // Un vagón Quebrado no tiene acción rápida: se repara desde su HUD.
+  accionSiguiente(id) {
+    const e = this.entidad(id);
+    if (!e || e.tipo !== 'vagon') return null;
+    const estado = e.automata.estado, pos = this.posicion.get(id);
+    if (estado === 'Quebrado') return { tipo: 'hud', etiqueta: 'R' };
+    const porEstado = { Crudo: 'precalentar', Precalentado: 'cocer', Cocido: 'enfriar', Enfriado: 'descargar' };
+    const ev = porEstado[estado];
+    if (ev && (!this.zonas || ZONA_EVENTO[ev].includes(pos))) {
+      const espera = (ev === 'cocer' || ev === 'enfriar') && this.reloj.ahora < (e.ocupadoHasta || 0);
+      return { tipo: 'evento', evento: ev, etiqueta: espera ? '⏳' : { precalentar: 'P', cocer: 'C', enfriar: 'E', descargar: 'D' }[ev] };
+    }
+    return { tipo: 'avanzar', transicion: `t_avanzar_${pos}`, etiqueta: '▶' };
+  }
+
   setSupervisor(activo) {
     activo = !!activo;
     if (activo !== this.supervisorActivo) {
@@ -248,6 +265,19 @@ export class Simulacion extends Emisor {
       let k = 0;
       for (const m of this.maquinas.values()) this.reloj.programarEn(0.5 + 0.5 * k++, { tipo: 'iniciar', id: m.id });
     }
+  }
+
+  // Enciende o apaga la línea de producción (molienda → extrusora → cortadora).
+  // Apagada: cada máquina termina el ciclo que tiene en curso y se queda en Lista. Encendida: vuelven a arrancar.
+  setLinea(on) {
+    on = !!on;
+    if (this.autoIniciar === on) return;
+    this.autoIniciar = on;
+    if (on) {
+      let k = 0;
+      for (const m of this.maquinas.values()) if (m.automata.estado === 'Lista') this.reloj.programarEn(0.5 + 0.5 * k++, { tipo: 'iniciar', id: m.id });
+    }
+    this.emit('linea', { activa: on });
   }
 
   avanzar(dt) {
@@ -384,6 +414,14 @@ export class Simulacion extends Emisor {
   _atender(ev, t) {
     const e = this.entidad(ev.id);
     if (!e || !e.automata.puede(ev.tipo)) return; // el estado cambió y el evento ya no aplica
+    if (ev.tipo === 'iniciar' && e.tipo === 'maquina') {
+      if (!this.autoIniciar) return; // línea apagada: se cancelan los arranques pendientes
+      // Si alguna máquina de la línea está en Falla, el resto termina su ciclo pero no arranca otro hasta que se repare.
+      if ([...this.maquinas.values()].some((m) => m.automata.estado === 'Falla')) {
+        this.reloj.programarEn(1, ev);
+        return;
+      }
+    }
     this._ejecutar(e, ev.tipo, false);
   }
 }

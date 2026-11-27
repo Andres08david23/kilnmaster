@@ -22,6 +22,11 @@ export class HUDMaquina extends Phaser.Scene {
 
     this.add.rectangle(PANEL.x, PANEL.y, PANEL.w, PANEL.h, PALETA.hud, 0.95).setStrokeStyle(2, 0x666666);
     const izq = PANEL.x - PANEL.w / 2 + 16;
+    // Botón para cerrar el panel (equivale a la tecla Esc)
+    const bx = PANEL.x + PANEL.w / 2 - 94, by = ALTO - 24;
+    const cerrar = this.add.rectangle(bx, by, 84, 24, 0xa33a3a, 0.9).setOrigin(0, 0.5).setInteractive({ useHandCursor: true });
+    this.add.text(bx + 42, by, '✕ Cerrar', { fontFamily: 'monospace', fontSize: '11px', color: '#ffffff' }).setOrigin(0.5);
+    cerrar.on('pointerdown', () => this.gestor.cerrar());
     this.titulo = this.add.text(izq, 22, '', { fontFamily: 'monospace', fontSize: '16px', color: hex(PALETA.texto) });
     this.subtitulo = this.add.text(izq, 44, '', { fontFamily: 'monospace', fontSize: '12px', color: '#9aa3ad' });
 

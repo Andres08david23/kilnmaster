@@ -12,6 +12,8 @@ import { dibujarSuelo, dibujarMuro, dibujarRiel } from '../arte/planta.js';
 import { dibujarMolienda, dibujarExtrusora, dibujarCortadora, dibujarZonaHorno, dibujarVagon } from '../arte/maquinas.js';
 import { PALETA, colorTermico } from '../arte/paleta.js';
 import { Radar } from '../arte/radar.js';
+import { caja } from '../arte/geom.js';
+import { RUTAS, puntoEnRuta, dibujarCinta } from '../arte/cinta.js';
 
 const ORIGEN = { x: ANCHO / 2, y: 120 }; // posición en pantalla de la celda (0, 0)
 const DIBUJO = { molienda: dibujarMolienda, extrusora: dibujarExtrusora, cortadora: dibujarCortadora };
@@ -38,6 +40,7 @@ export class Planta extends Phaser.Scene {
     for (let i = 0; i < COLUMNAS; i++) dibujarMuro(this, i, 0, ORIGEN.x, ORIGEN.y);
     for (let j = 1; j < FILAS; j++) dibujarMuro(this, 0, j, ORIGEN.x, ORIGEN.y);
     for (const [x, y, eje] of RIELES) dibujarRiel(this, x, y, ORIGEN.x, ORIGEN.y, eje);
+    for (const r of Object.values(RUTAS)) dibujarCinta(this, r, ORIGEN.x, ORIGEN.y);
 
     // Zonas del horno (decorativas; su temperatura se anima en la fase de pulido)
     this.zonas = {};
@@ -51,6 +54,7 @@ export class Planta extends Phaser.Scene {
       this.temperatura[p] = { actual: TEMPERATURA_ZONA[p], cubeta: -1 };
     }
     this.crearHalo();
+    this.crearLetreros();
 
     // Vistas de las máquinas y de los vagones. Cada una refleja el autómata de su entidad.
     this.vistas = new Map();
@@ -63,7 +67,12 @@ export class Planta extends Phaser.Scene {
     });
     this.sim.on('cambio', (e) => { const v = this.vistas.get(e.id); if (v) v.redibujar(); });
     this.crearPatio();
+    this.inicioMaq = {};
+    // La carga que viaja por cada cinta se dibuja a una profundidad que la deja entre las máquinas y el horno
+    this.animCarga = { molienda: this.add.graphics().setDepth(3), extrusora: this.add.graphics().setDepth(5), cortadora: this.add.graphics().setDepth(8.7) };
+    this.animMaq = this.add.graphics().setDepth(6.5); // animación de las máquinas (solo dibujo, no cambia estados)
     this.marcas = this.add.graphics().setDepth(-900);
+    this.add.text(ANCHO / 2, 46, 'Clic en un vagón: P·C·E·D o avanzar  ·  clic derecho / Mayús+clic: abrir HUD  ·  clic en máquina en Falla: reparar', { fontFamily: 'monospace', fontSize: '10px', color: '#9aa3ad' }).setOrigin(0.5, 0).setDepth(9000);
     this.panelRed = this.add.text(8, ALTO - 8, '', { fontFamily: 'monospace', fontSize: '11px', color: '#cfd3d8', backgroundColor: '#000000aa', padding: { x: 6, y: 4 }, lineSpacing: 2 }).setOrigin(0, 1).setDepth(9000);
     this.sim.on('ficha', (f) => this.alFicha(f));
     this.sim.on('transicionBloqueada', (d) => {
@@ -88,7 +97,8 @@ export class Planta extends Phaser.Scene {
     // Acciones comunes de entrada
     this.gestor.on('pausa', () => this.reloj.alternarPausa());
     this.gestor.on('velocidad', (v) => { if (VELOCIDADES.includes(v)) this.reloj.setVelocidad(v); });
-    this.gestor.on('seleccionar', (id) => this.abrirHUD(id));
+    this.input.mouse.disableContextMenu(); // el clic derecho abre el HUD
+    this.gestor.on('seleccionar', (id, alterno) => (alterno ? this.abrirHUD(id) : this.clicRapido(id)));
     this.gestor.on('solicitarEvento', (id, ev) => {
       const r = this.sim.solicitar(id, ev);
       this.sim.emit('respuesta', { id, evento: ev, ...r });
@@ -165,13 +175,56 @@ export class Planta extends Phaser.Scene {
     this.sim.on('lote', (e) => { const q = en(e.id); if (q && this.fxChispas) this.fxChispas.explode(18, q.x, q.y - 20); });
     this.sim.on('alerta', (a) => { const q = en(a.id); if (q && this.fxRoto) this.fxRoto.explode(a.tipo === 'quebrado' ? 22 : 10, q.x, q.y - 20); });
     this.sim.on('cambio', (e, reg) => {
-      if (e.tipo === 'maquina' && reg.evento === 'iniciar') this.humo(e.id, 6);
+      if (e.tipo === 'maquina' && reg.evento === 'iniciar') { this.humo(e.id, 6); this.inicioMaq[e.id] = this.reloj.ahora; }
     });
     this.time.addEvent({ delay: 900, loop: true, callback: () => {
       for (const m of this.sim.maquinas.values()) if (m.automata.estado === 'Operando') this.humo(m.id, 1);
     } });
     // Temperatura de las zonas: sube cuando hay un vagón y baja cuando está vacía
     this.time.addEvent({ delay: 300, loop: true, callback: () => this.actualizarTemperaturas() });
+  }
+
+  // Animación de las máquinas mientras están en Operando. Usa el reloj de la simulación: se detiene con la pausa
+  // y va más rápido con la velocidad. Solo dibuja; no cambia ningún estado.
+  animarMaquinas() {
+    const g = this.animMaq; g.clear();
+    const t = this.reloj.ahora;
+    for (const [id, m] of this.sim.maquinas) {
+      const v = this.vistas.get(id);
+      if (!v || !v.g) continue;
+      const op = m.automata.estado === 'Operando';
+      v.g.x = op ? Math.sin(t * 40) * 0.8 : 0; // la máquina vibra
+      const gc = this.animCarga[id]; gc.clear();
+      if (!op) continue;
+      this.dibujarCarga(gc, id, t);
+      const { x, y } = v.pos;
+      if (id === 'molienda') { // caen terrones de arcilla a la tolva
+        for (let k = 0; k < 3; k++) {
+          const f = (t * 1.2 + k / 3) % 1;
+          g.fillStyle(0x8a5a3a, 1 - f * 0.4);
+          g.fillCircle(x + (k - 1) * 6, y - 72 + f * 30, 3.5);
+        }
+      } else if (id === 'cortadora') { // la cuchilla sube y baja y salen ladrillos hacia el horno
+        const c = (t * 1.5) % 1, b = (c < 0.5 ? c : 1 - c) * 2;
+        g.lineStyle(3, 0xffffff, 1);
+        g.lineBetween(x - 14, y - 22 + b * 18, x + 14, y - 22 + b * 18);
+        if (b > 0.85) { g.fillStyle(0xffa63a, 1); g.fillCircle(x + 3, y - 4, 3); }
+      }
+    }
+  }
+
+  // Carga que viaja por la cinta de la máquina: terrones de arcilla, barras de arcilla y ladrillos.
+  dibujarCarga(g, id, t) {
+    const ruta = RUTAS[id], n = id === 'cortadora' ? 4 : 3;
+    for (let k = 0; k < n; k++) {
+      const f = (t * 0.3 + k / n) % 1;
+      if (f < 0.05 || f > 0.95) continue; // la carga aparece al salir de la máquina y desaparece al llegar (no se queda en los extremos)
+      const [cx, cy, cz] = puntoEnRuta(ruta, f);
+      const q = aPantalla(cx, cy), x = q.x + ORIGEN.x, y = q.y + ORIGEN.y - cz;
+      if (id === 'molienda') { g.fillStyle(0x8a5a3a, 1); g.fillCircle(x, y - 3, 3.5); }
+      else if (id === 'extrusora') caja(g, x, y, 0.3, 0.14, 4, 0xb5703f);
+      else caja(g, x, y, 0.22, 0.14, 5, 0xc0653a);
+    }
   }
 
   humo(id, n) {
@@ -276,6 +329,9 @@ export class Planta extends Phaser.Scene {
     boton(188, '×2', () => this.gestor.velocidad(2));
     boton(248, '×4', () => this.gestor.velocidad(4));
     this.btnSonido = boton(308, 'Sonido', () => { this.sonido.alternar(); this.btnSonido.setText(this.sonido.silencio ? 'Mudo' : 'Sonido'); });
+    // Botón de la línea de producción: apaga o enciende las máquinas desde la primera (molienda)
+    this.btnLinea = boton(368, 'Lín. ON', () => this.sim.setLinea(!this.sim.autoIniciar));
+    this.sim.on('linea', (d) => this.btnLinea.setText(d.activa ? 'Lín. ON' : 'Lín. OFF'));
     this.gestor.on('pausa', () => this.btnPausa.setText(this.reloj.pausado ? 'P Seguir' : 'P Pausa'));
     // Logros: aviso dorado al desbloquearlos
     this.sim.on('logro', (l) => {
@@ -392,6 +448,70 @@ export class Planta extends Phaser.Scene {
     this.tweens.add({ targets: t, alpha: 0, delay: 3500, duration: 800, onComplete: () => { this.alertas = this.alertas.filter((x) => x !== t); t.destroy(); } });
   }
 
+  // Letreros de las estaciones: un cartel blanco sobre cada zona del circuito, con ícono y nombre
+  // (precalentar, cocer, enfriar, descargar). Cocción es un solo cartel para Z2 y Z3.
+  crearLetreros() {
+    const L = [
+      { zonas: ['Z1'], icono: '🌡️', texto: 'PRECALENTAR', color: 0xc4571a },
+      { zonas: ['Z2', 'Z3'], icono: '🔥', texto: 'COCCIÓN', color: 0xb3261e },
+      { zonas: ['Z4'], icono: '❄️', texto: 'ENFRIAR', color: 0x2d6cb5 },
+      { zonas: ['R1'], icono: '📦', texto: 'DESCARGAR', color: 0x4a7a3a },
+    ];
+    for (const l of L) {
+      const ps = l.zonas.map((z) => { const q = aPantalla(CELDA[z][0], CELDA[z][1]); return { x: q.x + ORIGEN.x, y: q.y + ORIGEN.y }; });
+      const cx = ps.reduce((a, p) => a + p.x, 0) / ps.length, cy = ps.reduce((a, p) => a + p.y, 0) / ps.length;
+      const horno = l.zonas[0] !== 'R1';
+      // Z1 a Z4: encima del ícono del vagón. R1: abajo a la izquierda (arriba de R1 se vería como si fuera del horno).
+      const bx = horno ? cx : cx - 44, by = horno ? cy - 63 : cy + 22;
+      const depth = horno ? 8.95 : 10.95;
+      // El texto se dibuja a mayor resolución para que siga nítido al acercar con la rueda del mouse
+      const t = this.add.text(bx + 6, by + 1, l.texto, { fontFamily: 'monospace', fontSize: '7px', fontStyle: 'bold', color: '#23272e' }).setOrigin(0.5).setDepth(depth + 0.1).setResolution(4);
+      const ic = this.add.text(bx - t.width / 2 - 4, by + 1, l.icono, { fontFamily: 'sans-serif', fontSize: '8px' }).setOrigin(0.5).setDepth(depth + 0.1).setResolution(4);
+      const w = Math.round(t.width + 20), h = 14;
+      t.setX(bx + 6);
+      ic.setX(bx - w / 2 + 9);
+      const g = this.add.graphics().setDepth(depth);
+      g.lineStyle(2, 0x9aa3ad, 1);
+      const piso = horno ? cy - 28 : by + 30;
+      for (const dx of [-(w / 2 - 5), w / 2 - 5]) g.lineBetween(bx + dx, by + h / 2, bx + dx, piso);
+      g.fillStyle(0xf4f4f2, 1); g.fillRoundedRect(bx - w / 2, by - h / 2, w, h, 4);
+      g.lineStyle(1.5, 0x3a3f47, 1); g.strokeRoundedRect(bx - w / 2, by - h / 2, w, h, 4);
+      g.fillStyle(l.color, 1); g.fillRoundedRect(bx - w / 2, by - h / 2, 3, h, { tl: 4, bl: 4, tr: 0, br: 0 });
+    }
+  }
+
+  // Clic rápido: sobre un vagón hace la acción que toca (P, C, E, D) o lo avanza; sobre una máquina en Falla la repara.
+  // Clic derecho o Mayús+clic abren el HUD (necesario para reparar un vagón quebrado).
+  clicRapido(id) {
+    const e = this.sim.entidad(id);
+    if (!e) return;
+    let r = null;
+    if (e.tipo === 'maquina') {
+      if (e.automata.estado !== 'Falla') return this.abrirHUD(id);
+      r = this.sim.solicitar(id, 'reparar');
+    } else {
+      const a = this.sim.accionSiguiente(id);
+      if (a.tipo === 'hud') return this.abrirHUD(id);
+      r = a.tipo === 'evento' ? this.sim.solicitar(id, a.evento) : this.sim.solicitarTransicion(a.transicion);
+    }
+    if (r && !r.ok && !r.motivo && !r.bloqueado) this.alertar(`✕ ${r.razon}`); // los bloqueos de la red ya se avisan solos
+  }
+
+  // Pista de la acción del clic (P, C, E, D; ▶ si avanza; ⏳ si está cociendo). Solo aparece sobre el vagón bajo el cursor.
+  pintarPistas() {
+    this.pistas = this.pistas || new Map();
+    for (const v of this.sim.vagones) {
+      let t = this.pistas.get(v.id);
+      if (!t) {
+        t = this.add.text(0, 0, '', { fontFamily: 'monospace', fontSize: '11px', color: '#ffffff', backgroundColor: '#000000aa', padding: { x: 4, y: 1 } }).setOrigin(0.5).setDepth(5500);
+        this.pistas.set(v.id, t);
+      }
+      const vista = this.vistas.get(v.id), a = this.sim.accionSiguiente(v.id);
+      if (!vista || !a) continue;
+      t.setVisible(this.hoverId === v.id).setText(a.etiqueta).setPosition(vista.pos.x, vista.pos.y + 18);
+    }
+  }
+
   abrirHUD(id) {
     if (this.scene.isActive('HUDMaquina')) this.scene.stop('HUDMaquina');
     this.scene.launch('HUDMaquina', { id }); // en paralelo: no pausa la simulación
@@ -413,6 +533,8 @@ export class Planta extends Phaser.Scene {
     // La única lógica de simulación: avanzar el reloj.
     this.sim.avanzar((delta / 1000) * this.reloj.velocidad);
     this.vigilarFps();
+    this.animarMaquinas();
+    this.pintarPistas();
     this.clasificar(); // objetos nuevos (p. ej. los gráficos que se redibujan) se asignan a su cámara en cada cuadro
     this.txtReloj.setText(`T${this.turno}/${TURNOS} · ${Math.min(180, this.reloj.ahora).toFixed(0)}/180 s · ×${this.reloj.velocidad}${this.reloj.pausado ? ' · PAUSA' : ''}`);
     // Con el HUD de una entidad abierto (panel a la derecha) el puntaje se corre a la izquierda y el radar se oculta

@@ -14,9 +14,9 @@ export class VistaEntidad {
     this.pos = { x: p.x + origen.x, y: p.y + origen.y };
     this.g = null;
     this.zona = scene.add.zone(this.pos.x, this.pos.y - 18, 62, 70).setInteractive({ useHandCursor: true });
-    this.zona.on('pointerdown', () => gestor.seleccionar(entidad.id));
-    this.zona.on('pointerover', () => this.resaltar(true));
-    this.zona.on('pointerout', () => this.resaltar(false));
+    this.zona.on('pointerdown', (p) => gestor.seleccionar(entidad.id, p.rightButtonDown() || !!(p.event && p.event.shiftKey)));
+    this.zona.on('pointerover', () => { scene.hoverId = entidad.id; this.resaltar(true); });
+    this.zona.on('pointerout', () => { if (scene.hoverId === entidad.id) scene.hoverId = null; this.resaltar(false); });
     this.brillo = scene.add.graphics();
     this.redibujar();
   }

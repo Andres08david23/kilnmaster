@@ -20,7 +20,10 @@ export class Inspector extends Phaser.Scene {
     this.add.rectangle(ANCHO / 2, ALTO / 2, ANCHO - 60, ALTO - 40, PALETA.hud, 0.97).setStrokeStyle(2, 0x666666);
     const red = this.sim.red;
     this.add.text(48, 26, `Inspector · ${red.modelo.nombre} (simulación en pausa)`, FUENTE(15, hex(PALETA.texto)));
-    this.add.text(ANCHO - 48, ALTO - 28, 'I o Esc: cerrar', FUENTE(10, '#7d8794')).setOrigin(1, 0.5);
+    this.add.text(ANCHO - 150, ALTO - 28, 'I o Esc: cerrar', FUENTE(10, '#7d8794')).setOrigin(1, 0.5);
+    const cerrar = this.add.rectangle(ANCHO - 140, ALTO - 28, 84, 24, 0xa33a3a, 0.9).setOrigin(0, 0.5).setInteractive({ useHandCursor: true });
+    this.add.text(ANCHO - 98, ALTO - 28, '✕ Cerrar', FUENTE(11, '#ffffff')).setOrigin(0.5);
+    cerrar.on('pointerdown', () => this.gestor.cerrar());
     [['matrices', 'Matrices'], ['arbol', 'Árbol de cobertura']].forEach(([clave, texto], i) => {
       const x = ANCHO - 48 - 250 + i * 100 + (i ? 20 : 0);
       const w = i ? 130 : 96;

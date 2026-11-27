@@ -21,7 +21,8 @@ export class GestorEntrada extends Phaser.Events.EventEmitter {
     for (const [tecla, accion] of mapa) kb.addKey(tecla).on('down', accion);
   }
 
-  seleccionar(idEntidad) { this.emit('seleccionar', idEntidad); }
+  // alterno = clic derecho o Mayús+clic: abre el HUD en lugar de la acción rápida.
+  seleccionar(idEntidad, alterno = false) { this.emit('seleccionar', idEntidad, alterno); }
   solicitarEvento(idEntidad, evento) { this.emit('solicitarEvento', idEntidad, evento); }
   solicitarTransicion(nombre) { this.emit('solicitarTransicion', nombre); }
   pausa() { this.emit('pausa'); }
