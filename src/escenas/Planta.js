@@ -440,6 +440,7 @@ export class Planta extends Phaser.Scene {
     const r = this.registrador, sim = this.sim;
     const contenido = formato === 'csv' ? exportarCSV(r.filas({ soloCerrados: this.soloCerrados })) : exportarXES(r, { soloCerrados: this.soloCerrados });
     descargar(nombreArchivo(sim.semillaMarkov, formato, `_turno${this.turno}`), contenido, formato === 'csv' ? 'text/csv;charset=utf-8' : 'application/xml');
+    sim.exportado(r.contadores.cerrados);
     this.sonido.exportar();
     this.estadoExp = 'descargando'; this.pintarExp(); this.txtExp.setText('Descargando…');
     this.time.delayedCall(900, () => { this.estadoExp = 'reposo'; this.pintarExp(); this.txtExp.setText('Exportar Event Log'); });

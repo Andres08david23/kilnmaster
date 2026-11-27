@@ -350,6 +350,15 @@ export class Simulacion extends Emisor {
     if (v.caso) v.caso.atributos.resultado = resultado;
     this._actFin(v, 'Clasificar_ladrillo', resultado);
     if (this.f2.resultados[resultado] !== undefined) this.f2.resultados[resultado]++;
+    if (resultado === 'Conforme') {
+      this.sumar(PUNTOS_F2.conforme, 'carga conforme');
+      if (v.avisado) { this.f2.anticipados++; this.sumar(PUNTOS_F2.anticipado, 'fallo anticipado con el panel'); this._logro('anticipado'); }
+      if (v.enfriamientoControlado) {
+        this.f2.enfriamientosATiempo++;
+        this.sumar(PUNTOS_F2.enfriamientoATiempo, 'enfriamiento controlado a tiempo');
+        if (this.f2.enfriamientosATiempo >= 3) this._logro('enfriamientoSabio');
+      }
+    }
     this.emit('clasificacion', { id: v.id, resultado, caso: v.caso && v.caso.id });
   }
 
@@ -372,6 +381,11 @@ export class Simulacion extends Emisor {
     this.emit('reserva', { tokens: 1 });
     this.emit('radar', this.colorRadar());
     return { ok: true };
+  }
+
+  // El jugador exportó el Event Log (logro Bitácora completa con al menos 20 casos cerrados).
+  exportado(casosCerrados) {
+    if (casosCerrados >= 20) this._logro('bitacora');
   }
 
   // Logro "P validada": chi-cuadrado no rechaza P con al menos 100 transiciones observadas.
@@ -625,6 +639,7 @@ export class Simulacion extends Emisor {
   // Fin del turno: compara los puntos con la meta y calcula los logros que dependen del turno completo.
   _terminarTurno() {
     this.terminado = true;
+    if (this.fase2) this.revisarChi(); // logro P validada al cerrar el turno
     const exito = this.puntos >= this.meta && !this.bloqueada;
     if (this.estadisticas.quebrados === 0) this._logro('ceroQuebrados');
     if (this.turno === 3 && exito) this._logro('turnoFinal');
@@ -633,6 +648,7 @@ export class Simulacion extends Emisor {
       turno: this.turno, puntos: this.puntos, meta: this.meta, exito,
       produccion, fallasReparadas: this.estadisticas.fallasReparadas, intentosBloqueados: this.intentosBloqueados,
       quebrados: this.estadisticas.quebrados, deadlocksEvitados: this.esquivados || 0, logros: [...this.logros],
+      fase2: this.fase2 ? this.resumenFase2() : null,
     });
   }
 
