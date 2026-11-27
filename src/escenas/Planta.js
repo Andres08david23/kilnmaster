@@ -120,6 +120,7 @@ export class Planta extends Phaser.Scene {
     this.gestor.on('log', () => this.listaLog.setVisible(!this.listaLog.visible));
     this.gestor.on('exportar', () => this.alternarMenuExportar());
     this.gestor.on('enfriamiento', () => this.sim.setEnfriamientoControlado(!this.sim.enfriamientoControlado));
+    this.gestor.on('calor', () => { this.verCalor = !this.verCalor; this.dibujarCalor(); });
 
     // Contador de fps y tiempo de simulación (F1)
     this.info = this.add.text(8, 146, '', { fontFamily: 'monospace', fontSize: '13px', color: '#ffffff', backgroundColor: '#000000aa' })
@@ -363,6 +364,8 @@ export class Planta extends Phaser.Scene {
     // Insignias de Markov sobre los vagones (capa del mundo) y su color animado
     this.gMarkov = this.add.graphics().setDepth(5100);
     this.colorMk = new Map(); // id -> { estado, de, a, t0 }
+    this.calor = this.add.graphics().setDepth(-800);
+    this.verCalor = false;
     // Indicador de Markov del HUD: arriba a la izquierda, junto al reloj (clic: abre el panel)
     this.gInd = this.add.graphics().setDepth(9000);
     this.txtInd = this.add.text(34, 36, '', f(11)).setDepth(9001);
@@ -378,6 +381,7 @@ export class Planta extends Phaser.Scene {
     boton(76, 'L Log', () => this.gestor.log());
     boton(144, 'E Export', () => this.gestor.exportar());
     this.btnEnf = boton(212, 'F Enfr.', () => this.gestor.enfriamiento());
+    boton(280, 'H Calor', () => this.gestor.calor());
     boton(348, '×8', () => this.gestor.velocidad(8));
     const pintarEnf = () => this.btnEnf.setText(this.sim.enfriamientoControlado ? 'F Enf.CTRL' : 'F Enfr.').setColor(this.sim.enfriamientoControlado ? '#7fd6ff' : '#ffffff');
     this.sim.on('enfriamiento', (d) => { pintarEnf(); this.alertar(d.activo ? '❄ Enfriamiento controlado: Enfriando = (.40, .58, .02)' : 'Enfriamiento normal: Enfriando = (.20, .72, .08)', '#2d6cb5dd'); });
@@ -397,7 +401,10 @@ export class Planta extends Phaser.Scene {
     this.menuExp = [];
     // Lista de los últimos 10 eventos (L)
     this.listaLog = this.add.text(ANCHO - 12, ALTO - 72, '', { ...f(9, '#e6e6e6'), backgroundColor: '#000000cc', padding: { x: 6, y: 4 }, lineSpacing: 1 }).setOrigin(1, 1).setDepth(9002).setVisible(false);
+    this.sim.on('pasoMarkov', () => this.pulsoK());
     this.sim.on('markovPeligro', (d) => this.destello(d.id, COLOR_MARKOV[d.estado]));
+    this.sim.on('clasificacion', (d) => { if (d.resultado === 'Conforme') { this.sonido.conforme(); const v = this.vistas.get(d.id); if (v && this.fxChispas) this.fxChispas.explode(14, v.pos.x, v.pos.y - 30); } });
+    this.time.addEvent({ delay: 1000, loop: true, callback: () => this.dibujarCalor() });
   }
 
   crearTimerK() {
@@ -406,6 +413,11 @@ export class Planta extends Phaser.Scene {
       delay: PASO_K_MS / this.reloj.velocidad, loop: true,
       callback: () => { if (!this.reloj.pausado && !this.sim.terminado && !this.sim.bloqueada) this.sim.pasoMarkov(); },
     });
+  }
+
+  pulsoK() {
+    if (!this.txtReloj) return;
+    this.tweens.add({ targets: this.txtReloj, scale: { from: 1.08, to: 1 }, duration: 250 });
   }
 
   // Destello breve (glow) sobre el vagón cuando entra en un estado peligroso, con temblor leve de cámara.
@@ -446,6 +458,22 @@ export class Planta extends Phaser.Scene {
     this.time.delayedCall(900, () => { this.estadoExp = 'reposo'; this.pintarExp(); this.txtExp.setText('Exportar Event Log'); });
     this.alertar(`⬇ Event Log ${formato.toUpperCase()}: ${r.casosExportables(this.soloCerrados).length} casos`, '#2e7d4fdd');
     this.alternarMenuExportar();
+  }
+
+  // Mapa de calor (H): espera acumulada antes de cada actividad, calculada desde el registrador, sobre la zona donde se espera.
+  dibujarCalor() {
+    const g = this.calor; g.clear();
+    if (!this.verCalor) return;
+    const e = this.registrador.esperaPorActividad();
+    const zona = { R2: e.Entrar_Z1 || 0, Z1: e.Cocer || 0, Z3: e.Enfriar || 0, Z4: e.Salir_horno || 0, R1: e.Descargar || 0 };
+    const max = Math.max(1, ...Object.values(zona));
+    for (const [pos, val] of Object.entries(zona)) {
+      const [cx, cy] = CELDA[pos];
+      const p = aPantalla(cx, cy);
+      const x = p.x + ORIGEN.x, y = p.y + ORIGEN.y, f = val / max;
+      g.fillStyle(mezclar(0xffffff, 0xd64545, f), 0.25 + 0.55 * f);
+      g.fillPoints([{ x, y: y - 16 }, { x: x + 32, y }, { x, y: y + 16 }, { x: x - 32, y }], true);
+    }
   }
 
   // Cada cuadro: insignias de Markov (con tween de color de 300 ms y etiqueta flotante al cambiar), indicador y contador.
@@ -517,6 +545,10 @@ export class Planta extends Phaser.Scene {
     this.reloj.pausar();
     if (d.turno === TURNOS && d.exito) this.sonido.victoria();
     this.camMundo.fadeOut(500, 28, 26, 30);
+    // transición wipe hacia Resultados (la dibuja la cámara del HUD)
+    const wipe = this.add.rectangle(0, 0, ANCHO, ALTO, 0x1c1a1e).setOrigin(0, 0).setDepth(20000).setScale(0, 1);
+    this.camMundo.ignore(wipe); wipe._cam = true;
+    this.tweens.add({ targets: wipe, scaleX: 1, duration: 500, ease: 'Cubic.easeIn' });
     this.time.delayedCall(600, () => {
       this.cerrarSuperpuestas();
       this.scene.start('Resultados', d);
