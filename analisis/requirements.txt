@@ -1,0 +1,7 @@
+# Probado con: numpy 2.5.3, scipy 1.18.1, pandas 3.0.5, matplotlib 3.11.2, pm4py 2.7.23 (Python 3.13)
+numpy>=1.26
+scipy>=1.11
+pandas>=2.1
+matplotlib>=3.8
+pm4py>=2.7.11
+jupyter

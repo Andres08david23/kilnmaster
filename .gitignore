@@ -1,2 +1,6 @@
 node_modules
 dist
+.venv
+analisis/logs/*.xes
+!analisis/logs/entrega/*.xes
+__pycache__/
