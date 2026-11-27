@@ -3,6 +3,7 @@
 // Teclas 1 a 3 (o toque en los botones de arriba) cambian de panel. Ábrela con `npx vite` → /hoja-arte-fase2.html.
 import { PALETA, hex } from './paleta.js';
 import { dibujarVagon } from './maquinas.js';
+import { CadenaMarkov } from '../sed/markov.js';
 import { COLOR_MARKOV, ORDEN_RIESGO, ABREV_MARKOV, dibujarInsigniaMarkov, dibujarMapaCalor, dibujarBarras, dibujarBotonExportar, dibujarIndicadorMarkov, AVISO } from './markovArte.js';
 
 // Misma cadena que src/sed/modelos/markov/estado_termico.json (copiada para no depender de importar JSON en la hoja)
@@ -11,29 +12,6 @@ const CADENA = {
   pi0: [1, 0, 0, 0, 0, 0], absorbentes: [3, 4, 5], peligrosos: [4, 5],
   P: [[0.3, 0.62, 0, 0, 0.08, 0], [0, 0.25, 0.65, 0, 0.04, 0.06], [0, 0, 0.2, 0.72, 0.08, 0], [0, 0, 0, 1, 0, 0], [0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 0, 1]],
 };
-// Cálculos mínimos para dibujar la hoja antes de tener src/sed/markov.js (5.7.1). Valores de analisis/resultados_python.json.
-function cadenaMinima(c) {
-  const mult = (v, M) => M[0].map((_, j) => v.reduce((s, x, i) => s + x * M[i][j], 0));
-  const dist = (n, i0) => { let v = c.estados.map((_, i) => (i === i0 ? 1 : 0)); for (let k = 0; k < n; k++) v = mult(v, c.P); return v; };
-  return {
-    estados: c.estados, P: c.P, i: 0,
-    esAbsorbente: (i) => c.absorbentes.includes(i), esPeligroso: (i) => c.peligrosos.includes(i), get absorbida() { return c.absorbentes.includes(this.i); },
-    distribucion: (n) => dist(n, 0),
-    riesgo: (k, i0) => { const d = dist(k, i0); return d[4] + d[5]; },
-    absorcion: () => ({ t: [3.569, 2.417, 1.25], B: [[0.6909, 0.2383, 0.0709], [0.78, 0.14, 0.08], [0.9, 0.1, 0]] }),
-    clasificar: () => ({ estados: c.estados.map((e, i) => ({ estado: e, clase: i + 1, absorbente: i >= 3, periodo: 1 })) }),
-  };
-}
-// Muestreo mínimo (transformada inversa) para la comparación de la hoja
-function simular(c, rng, vagones) {
-  const fin = [0, 0, 0];
-  for (let v = 0; v < vagones; v++) {
-    let i = 0;
-    while (i < 3) { const u = rng(); let acc = 0; for (let j = 0; j < 6; j++) { acc += c.P[i][j]; if (u < acc) { i = j; break; } } }
-    fin[i - 3]++;
-  }
-  return fin;
-}
 const PANELES = ['Vagón por estado de Markov', 'Panel analítico 640x400', 'HUD: indicador, contador y botón'];
 const T = (s, x, y, txt, tam = 12, color = hex(PALETA.texto), o = [0, 0]) => s.add.text(x, y, txt, { fontFamily: 'monospace', fontSize: `${tam}px`, color }).setOrigin(o[0], o[1]);
 const VAUT = { Precalentando: 'Precalentado', Cociendo: 'Cocido', Enfriando: 'Enfriado', Conforme: 'Enfriado', Fisurado: 'Quebrado', Sobrecocido: 'Quebrado' };
@@ -42,7 +20,7 @@ class Hoja extends Phaser.Scene {
   constructor() { super('Hoja'); this.panel = 0; this.n = 3; }
 
   create() {
-    this.cadena = cadenaMinima(CADENA);
+    this.cadena = new CadenaMarkov(CADENA, () => 0.5);
     this.objs = [];
     PANELES.forEach((p, i) => {
       const b = T(this, 12 + i * 250, 10, `${i + 1}. ${p}`, 12, '#ffffff').setBackgroundColor('#3b4a66').setPadding(6, 4).setInteractive({ useHandCursor: true });
@@ -103,7 +81,8 @@ class Hoja extends Phaser.Scene {
     // B teórico contra frecuencias observadas (simulación de 2000 vagones con semilla)
     const a = this.cadena.absorcion();
     let s = 20260101; const rng = () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-    const fin = simular(CADENA, rng, 2000);
+    const c = new CadenaMarkov(CADENA, rng); const fin = [0, 0, 0];
+    for (let v = 0; v < 2000; v++) { c.reiniciar(); while (!c.absorbida) c.paso(); fin[c.i - 3]++; }
     this.keep(T(this, X0 + 330, Y0 + 210, 'B teórico (color) contra frecuencia observada (blanco)', 10, '#ffd34a'));
     this.objs.push(...dibujarBarras(this, g, X0 + 350, Y0 + 230, 270, 100, ['Conforme', 'Fisurado', 'Sobrecocido'].map((e, j) => ({ etiqueta: ABREV_MARKOV[e], valor: a.B[0][j], valor2: fin[j] / 2000, color: COLOR_MARKOV[e] })), { segunda: true }));
     // tabla de clasificación

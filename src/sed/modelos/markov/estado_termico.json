@@ -1,0 +1,23 @@
+{
+  "nombre": "Estado_termico_vagon",
+  "descripcion": "Estado térmico de la carga de un vagón en el horno túnel (ficha D.5). 1 paso = 30 s de horno = 5 s de simulación.",
+  "estados": ["Precalentando", "Cociendo", "Enfriando", "Conforme", "Fisurado", "Sobrecocido"],
+  "pi0": [1, 0, 0, 0, 0, 0],
+  "P": [
+    [0.30, 0.62, 0.00, 0.00, 0.08, 0.00],
+    [0.00, 0.25, 0.65, 0.00, 0.04, 0.06],
+    [0.00, 0.00, 0.20, 0.72, 0.08, 0.00],
+    [0.00, 0.00, 0.00, 1.00, 0.00, 0.00],
+    [0.00, 0.00, 0.00, 0.00, 1.00, 0.00],
+    [0.00, 0.00, 0.00, 0.00, 0.00, 1.00]
+  ],
+  "absorbentes": [3, 4, 5],
+  "peligrosos": [4, 5],
+  "pasoMs": 5000,
+  "pasoSegundosHorno": 30,
+  "eventosFase1": { "Fisurado": "fisurar", "Sobrecocido": "sobrecocer" },
+  "variantes": {
+    "enfriamiento_controlado": { "Enfriando": [0.00, 0.00, 0.40, 0.58, 0.02, 0.00] }
+  },
+  "zonaDeFase": { "Precalentando": ["Z1"], "Cociendo": ["Z2", "Z3"], "Enfriando": ["Z4"] }
+}
