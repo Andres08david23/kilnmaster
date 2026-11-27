@@ -2,7 +2,9 @@
 
 Simulador isométrico 2.5D hecho con **Phaser 4.2.1**, **Vite** y JavaScript. El juego se rige por **autómatas finitos** (Unidad 2) y **redes de Petri** (Unidad 3): cada vagón y cada máquina tiene su autómata, el supervisor impide que un vagón llegue a *Quebrado*, y el circuito del horno es una red de Petri con tokens, conflicto, deadlock y prevención.
 
-Laboratorio 1 de Modelado y Simulación de Sistemas de Eventos Discretos, Universidad de Pamplona.
+**Fase 2 (Laboratorio 2):** el estado térmico de la carga de cada vagón es una **Cadena de Markov absorbente** (Unidad 4) que avanza un paso k cada 30 s de horno y, si la carga se fisura o se sobrecuece, dispara un evento no controlable que lleva el vagón a *Quebrado*. Cada partida deja un **Event Log** (CSV y XES) que se analiza con **minería de procesos** en PM4Py (Unidad 5).
+
+Laboratorios 1 y 2 de Modelado y Simulación de Sistemas de Eventos Discretos, Universidad de Pamplona.
 
 ## Enlaces
 - Simulador en línea: https://polite-granita-ef1d69.netlify.app/
@@ -26,7 +28,7 @@ Abre la dirección que muestra (normalmente http://localhost:5173).
 ```
 npm test
 ```
-Corre las pruebas del núcleo formal y de la lógica del juego con el ejecutor de pruebas de Node. Deben pasar todas (99).
+Corre las pruebas del núcleo formal, del núcleo estocástico, del registrador y de la lógica del juego con el ejecutor de pruebas de Node. Deben pasar todas (133: 102 de la Fase 1 y 31 de la Fase 2).
 
 ## Construir la versión final
 ```
@@ -34,8 +36,25 @@ npm run build
 ```
 Genera la carpeta `dist/` (un `index.html` y `assets/`). Su contenido se comprime en un ZIP con `index.html` en la raíz para entregarlo, o se publica en Netlify o Vercel (comando `npm run build`, carpeta `dist`). Phaser se carga desde un CDN, así que el juego necesita conexión a internet.
 
+## Análisis (Fase 2, Python 3.11 o superior)
+```
+python -m venv .venv
+.venv\Scripts\activate          # Windows  (macOS/Linux: source .venv/bin/activate)
+pip install -r analisis/requirements.txt
+python analisis/markov_validacion.py            # P, Chapman-Kolmogorov, π(n), N, t, B → resultados_python.json
+npm run log                                      # log base: 300 casos, 5 vagones → analisis/logs/base.csv/.xes
+npm run log:mejorado                             # log mejorado: 300 casos, 4 vagones
+python analisis/modelo_normativo.py              # Workflow Net normativa → analisis/modelo_normativo.pnml
+python analisis/mineria.py analisis/logs/base.csv base
+python analisis/mineria.py analisis/logs/mejorado.csv mejorado
+python analisis/comparar.py                      # tabla de la mejora
+```
+Las figuras y métricas quedan en `analisis/salidas/`. Graphviz debe estar instalado (`dot -V`). El log también se genera en el navegador: botón **Generar log** en la pantalla de título.
+
 ## Cómo se juega
-- **Clic en un vagón o una máquina:** abre su HUD con el autómata en vivo. Los botones verdes son eventos controlables y habilitados, los grises no son controlables o están fuera de su zona, y los rojos los deshabilita el supervisor.
+- **Clic izquierdo en un vagón:** hace la acción que toca en su zona (P en Z1, C en Z2/Z3, E en Z4, D en R1) o lo avanza (▶). Si la carga todavía no termina su fase térmica, sale ⏳ con la razón.
+- **Clic derecho (o Mayús + clic) en un vagón o una máquina:** abre su HUD con el autómata en vivo. Los botones verdes son eventos controlables y habilitados, los grises no son controlables o están fuera de su zona, y los rojos los deshabilita el supervisor. El botón **Markov ▸** abre el panel de ese vagón.
+- **Cadena de Markov:** la insignia sobre cada vagón muestra el estado térmico de su carga. Con borde amarillo, el riesgo de dañarse en 3 pasos supera el 25 %. El panel (M) muestra P, π(n), Chapman-Kolmogorov, la absorción (N, t, B) y la P estimada con su prueba chi-cuadrado.
 - **Reparación:** un vagón *Quebrado* se repara escribiendo en la consola una palabra del lenguaje `P(C+CC+CCC)E`.
 - **Circuito:** el botón *Avanzar* de cada vagón dispara una transición de la red de Petri. Un clic en el vagón del patio intenta agregar un sexto vagón.
 - **Meta:** 400, 700 y 1000 puntos en 3 turnos de 180 s.
@@ -44,8 +63,13 @@ Genera la carpeta `dist/` (un `index.html` y `assets/`). Su contenido se comprim
 |---|---|
 | `P` | Pausa |
 | `I` | Inspector de la red de Petri (matrices, ecuación de estado, árbol de cobertura) |
-| `1`, `2`, `4` | Velocidad de la simulación |
-| `M` | Supervisor activo o modo manual (permite provocar un deadlock) |
+| `1`, `2`, `4`, `8` | Velocidad de la simulación |
+| `S` | Supervisor activo o modo manual (permite provocar un deadlock). En la Fase 1 era `M` |
+| `M` | Panel de la cadena de Markov |
+| `L` | Últimos 10 eventos del Event Log |
+| `E` | Exportar el Event Log (CSV, XES, solo casos cerrados) |
+| `F` | Enfriamiento controlado (cambia la fila Enfriando de P) |
+| `H` | Mapa de calor de las esperas por token |
 | `Esc` | Cierra el panel abierto |
 | Rueda del mouse / arrastrar | Zoom y movimiento de la cámara |
 
@@ -53,16 +77,22 @@ Genera la carpeta `dist/` (un `index.html` y `assets/`). Su contenido se comprim
 | Carpeta | Contenido |
 |---|---|
 | `src/sed/` | Núcleo formal sin Phaser ni DOM: autómatas, composición, supervisor, observador, lenguaje, red de Petri y árbol de cobertura, con sus modelos JSON en `src/sed/modelos/` |
-| `src/juego/` | Lógica del juego (`Simulacion`), el circuito y la disposición de los grafos |
+| `src/sed/markov.js` | Núcleo estocástico: `CadenaMarkov` (paso, P^n, π(n), clasificación, estacionaria, absorción, P estimada, chi-cuadrado), modelo en `src/sed/modelos/markov/` |
+| `src/telemetria/` | Registrador del Event Log, exportadores CSV y XES, y descarga con Blob |
+| `src/juego/` | Lógica del juego (`Simulacion`), el circuito, la disposición de los grafos y el modo rápido (`generadorLog.js`) |
+| `analisis/` | Validación en Python, modelo normativo, minería de procesos, logs de entrega y figuras |
+| `scripts/` | `generarLog.js`: genera el Event Log desde la terminal |
 | `src/escenas/`, `src/entidades/`, `src/arte/`, `src/iso/`, `src/entrada/`, `src/audio/` | Capa visual con Phaser: solo lee la simulación y le envía solicitudes |
 | `test/` | Pruebas del núcleo formal y de la simulación |
 | `modelos/` | Autómatas de JFLAP (`.jff`) y redes de Petri de PIPE2 (`.pnml`), con sus capturas |
 | `docs/` | GDD, guía de arte, modelo formal (`modelo/automatas.md`, `modelo/petri.md`) y notas de playtest |
-| `.agents/skills/` | Las tres habilidades del proyecto |
-| `hoja-arte.html` | Hoja de arte (paleta, máquinas, tokens, planta y HUD) |
+| `.agents/skills/` | Las cinco habilidades del proyecto (tres de la Fase 1, más `ingeniero-estocastico` y `analista-procesos`) |
+| `hoja-arte.html`, `hoja-arte-fase2.html` | Hojas de arte de la Fase 1 y de la Fase 2 (estados de Markov, panel analítico, HUD) |
 
 ## Documentación
 - `docs/GDD.md`: diseño del juego
 - `docs/modelo/automatas.md` y `docs/modelo/petri.md`: modelo formal
+- `docs/modelo/markov.md`: cadena de Markov · `docs/log.md`: diseño del Event Log
+- `docs/informe-fase2.md`: tablas del informe de la Fase 2 (secciones 5.2, 5.4, 5.9 y 5.10)
 - `docs/arte.md`: guía de estilo
 - `docs/playtest.md`: correcciones del playtest

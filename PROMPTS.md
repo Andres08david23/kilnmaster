@@ -120,3 +120,32 @@ Lo ejecutó el integrante que tiene la cuenta, siguiendo los pasos que dio Claud
 - Pedir primero la lógica sin dibujos y luego la capa visual evitó reescribir el modelo cuando cambió la interfaz.
 - Revisar el repositorio ya publicado, y no solo los archivos locales, permitió encontrar evidencia borrada por error y recuperarla del historial de Git.
 - Lo visual se revisó con capturas y el jugador corrigió detalles que las pruebas automáticas no detectan (superposiciones, objetos duplicados).
+
+---
+
+# Fase 2 (Laboratorio 2): Cadenas de Markov y Minería de Procesos
+
+**Herramienta:** Claude (Anthropic), en una sola conversación, con acceso a la carpeta del proyecto. Se siguieron los 16 prompts de la guía (Anexo C), en orden, adaptados a la ficha D.5. Cada fila dice si el resultado sirvió a la primera o qué se corrigió. Las decisiones que no estaban en la ficha quedaron marcadas con ⚠ en el GDD (sección 14).
+
+| N.º | Prompt de la guía | Commit sugerido | Resultado | Corrección o decisión |
+|---|---|---|---|---|
+| 1 | Preparar la Fase 2 (revisar `npm test`, rama `fase2`, copiar `analisis/`) | — | Funcionó | Línea base: 102/102 pruebas. La rama `fase2` la crea el equipo en su equipo (`git checkout -b fase2`) |
+| — | 5.2 Validación en Python (`markov_validacion.py`) | Fase 2: modelo estocástico… | Funcionó con ajustes | El programa de la guía simula 10 000 pasos seguidos; con una cadena absorbente eso se queda en un absorbente. Se cambió a 10 000 vagones (episodios) y se agregaron t, B, riesgo en k pasos, chi-cuadrado y la fila del enfriamiento controlado. π(2), π(4), t y B coinciden con la ficha |
+| 2 | Skill ingeniero-estocastico | idem | Funcionó a la primera | Contenido exacto de la guía |
+| 3 | Skill analista-procesos | idem | Funcionó a la primera | Contenido exacto de la guía |
+| 4 | Comprobar las cinco skills y la regla del proyecto | idem | Funcionó | Se crearon `analisis/logs/` y `analisis/salidas/` |
+| 5 | Actualizar el modelo y el GDD (`markov.md`, `log.md`, GDD §14) | idem | Funcionó con decisiones ⚠ | (a) El autómata de la Fase 1 no tenía eventos no controlables hacia Quebrado: se creó `vagon_fase2.json`/`.jff` con F y S **sin tocar** `vagon.json`. (b) La guía pide M para el panel, pero M era el supervisor: el supervisor pasó a **S**. (c) Se agregó `Reparar_vagon` como actividad de desvío |
+| — | 5.4 Hoja de arte de la Fase 2 | Arte de la Fase 2 | Funcionó con ajustes | El color de Sobrecocido (#6b3a2a) casi no se veía sobre el panel oscuro: se cambió a #a0522d. La insignia tapaba una pestaña del panel: se movió |
+| 6 | Base de la Fase 2 (config, estructura, PanelMarkov vacío, TimerEvent, k en el HUD) | Base de la Fase 2 | Funcionó | Se agregó la velocidad ×8. Todo lo de la Fase 2 en `Simulacion` va detrás de la opción `fase2`, para que las pruebas de la Fase 1 no cambien |
+| 7 | Núcleo estocástico (`markov.js` y pruebas) | Nucleo estocastico | Funcionó | La tabla JavaScript contra Python coincide con tolerancia 1e-6; el valor p del chi-cuadrado coincide con scipy hasta 1e-15. No había `Math.random()` en `src/` |
+| 8 | Reloj discreto y entidades estocásticas | Reloj discreto y entidades estocasticas | Funcionó con una decisión ⚠ | **Regla de retención:** la red de Petri impide avanzar si la zona siguiente está ocupada, así que el avance muestreado queda pendiente hasta que el vagón se mueve, mientras las muestras peligrosas se aplican igual. En la partida el paso k lo marca el `Phaser.Time.TimerEvent`; en el modo rápido y en las pruebas, el reloj del núcleo |
+| 9 | Panel de Chapman-Kolmogorov (Matriz, Transitorio, C-K) | Panel de Chapman-Kolmogorov | Funcionó con ajustes | El deslizador de n se recreaba en cada redibujo y cortaba el arrastre: se dejó persistente. Umbral ⚠ 0,25 sobre el riesgo en 3 pasos con la matriz retenida |
+| 10 | Largo plazo, datos de la partida y dimensionamiento | Estado estacionario y dimensionamiento | Funcionó con una adaptación | La cadena no es ergódica: se muestran N, t y B en vez de π. La compra (vagón de reserva) devuelve el token `Vagon_nuevo` de la red de la Fase 1. La recomendación se limitó a 1 porque k = 1 |
+| 11 | Registrador de eventos | Registrador de eventos | Funcionó | El registrador escucha `casoAbierto`, `actividad` y `casoCerrado` del núcleo. Marcas = FECHA_BASE + t × 6 |
+| 12 | Exportación CSV/XES y simulación acelerada | Exportacion CSV y XES | Funcionó | 300 casos en unos 0,2 s; `pm4py.read_xes` carga 300 trazas y 4746 eventos. También `npm run log` desde la terminal |
+| 13 | HUD, logros y resultados | HUD, logros y resultados de la Fase 2 | Funcionó con ajustes | El texto de instrucciones tapaba el indicador y el botón ×8 tapaba la molienda: se reubicaron. Los botones F/S (no controlables) se salían del HUD: se quitaron (siguen en el grafo, con las etiquetas juntas "E,F,S") |
+| 14 | Pulido con Phaser 4 y pruebas | Pulido de la Fase 2 | Funcionó | Destello aditivo, temblor, chispas, barras animadas, mapa de calor H y wipe a Resultados. Revisado con capturas en Chrome |
+| 15 | Analizar el registro (PM4Py) y mejora | Analisis de mineria de procesos | Funcionó con ajustes | La primera comparación "espera contra daño" por grupos tenía un sesgo (los casos que se dañan pronto no alcanzan a esperar). Se reemplazó por el conteo de daños ocurridos durante la espera, que sale directo del log. Mejora validada: 4 vagones |
+| 16 | Publicar en Netlify o Vercel (opcional) | — | Pendiente | Lo hace el equipo con su sesión |
+
+**Qué decidió el agente que no estaba en el modelo ni en el GDD** (quedó con ⚠ en el GDD §14 y en `docs/modelo/markov.md` §7): la regla de retención; `ESCALA_TIEMPO = 6`; `TIEMPO_CARGA` y `TIEMPO_CLASIFICAR` de 2 s; la actividad `Reparar_vagon`; el umbral 0,25; la política automática; la tecla S para el supervisor; los 5 vagones iniciales no abren caso hasta llegar a R2.
