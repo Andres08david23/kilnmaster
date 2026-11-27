@@ -80,3 +80,46 @@ Glow en la máquina seleccionada y en el estado actual del HUD; bloom en eventos
 | Suelo, muros y riel | `dibujarSuelo`, `dibujarMuro`, `dibujarRiel` (planta.js) | 64×32 | 2 tonos de suelo |
 | HUD de máquina | `GrafoAutomata` (hudAutomata.js) | 520×320 | según autómata |
 | Radar | `dibujarRadar`, `Radar` (radar.js) | 64×64 | 3 colores |
+
+---
+
+## 9. Fase 2: estados de Markov y panel analítico
+Funciones en `src/arte/markovArte.js` y hoja `hoja-arte-fase2.html` (`src/arte/hojaArteFase2.js`; se abre con `npx vite` → `/hoja-arte-fase2.html`). Todo se dibuja en código, legible a 960 × 540.
+
+### 9.1 Escala de color de los estados (de menor a mayor riesgo en 3 pasos)
+| Orden | Estado | Color | Ícono | Riesgo (3 pasos) |
+|---|---|---|---|---|
+| 1 | Conforme | #2e9e5b verde | ✓ | absorbente bueno |
+| 2 | Enfriando | #3b7dd8 azul | copo | 0,099 |
+| 3 | Cociendo | #ff7a1a naranja | llama doble | 0,207 |
+| 4 | Precalentando | #f2b84b ámbar | llama | 0,240 |
+| 5 | Sobrecocido | #a0522d siena quemado | carbón | absorbente malo |
+| 6 | Fisurado | #d64545 rojo | grieta | absorbente malo |
+
+**Insignia sobre el vagón** (`dibujarInsigniaMarkov`): círculo de 9 px con el color y el ícono del estado, arriba a la derecha del vagón. Lleva un anillo blanco pulsante si el avance está pendiente y un borde amarillo #ffd34a parpadeante si el riesgo en 3 pasos ≥ 25 %. Al cambiar de estado, el color pasa del anterior al nuevo con un tween de 300 ms y aparece una etiqueta flotante con el nombre del estado.
+
+### 9.2 Panel analítico (640 × 400)
+- Fondo #1f1c22, borde #5a5560, texto #f1ece4, texto tenue #9aa3ad, resalte #ffd34a.
+- **Mapa de calor de P** (`dibujarMapaCalor`): de blanco (0) a rojo #c0392b (1), con los valores a dos decimales (cero = ·). La fila del estado actual lleva un marco amarillo.
+- **Barras de π^(n)** (`dibujarBarras`): una barra por estado con su color, escala fija de 0 a 1 con líneas en 0,25, valor escrito encima y deslizador de n de 0 a 10. Las barras se animan durante 300 ms al cambiar n.
+- **B teórico contra lo observado**: barra de color (teoría) y barra blanca con borde del color (partida).
+- **Tabla de clasificación**: cada estado escrito en su color, con su clase, tipo y periodo.
+
+### 9.3 HUD
+- **Indicador de Markov** (`dibujarIndicadorMarkov`, 340 × 22): fondo negro al 67 %, insignia del estado y texto blanco. Con aviso, el borde y el texto se ponen amarillos y parpadean.
+- **Contador del log**: texto #cfd3d8 sobre negro al 67 %, abajo a la derecha.
+- **Botón "Exportar Event Log"** (`dibujarBotonExportar`, 150 × 26): reposo #3b7dd8, encima #5b9bf0 con borde blanco, descargando #2e9e5b. Lleva una flecha de descarga dibujada.
+- **Mapa de calor de esperas (H)**: rombos sobre R2, Z1, Z3, Z4 y R1, de blanco a rojo según la espera acumulada (desde el registrador).
+
+### 9.4 Efectos (pulido)
+Destello aditivo y temblor leve de cámara cuando una carga entra en Fisurado o Sobrecocido; chispas cuando una carga sale Conforme; barras animadas en el panel; pulso del contador k en cada paso; transición *wipe* al pasar a Resultados.
+
+### 9.5 Recursos creados en la Fase 2
+| Recurso | Archivo o función | Tamaño (px) | Estados o variantes |
+|---|---|---|---|
+| Entidad estocástica: carga del vagón | `dibujarInsigniaMarkov` + `dibujarVagon` | insignia Ø 18 (vagón ~70×40) | 6 estados + pendiente + aviso |
+| Íconos de estado | `iconoMarkov` | ~10×10 | 6 |
+| Mapa de calor de P | `dibujarMapaCalor` | 6×6 celdas de 40–62 × 24–34 | resaltado de fila, con o sin conteos n_ij |
+| Barras de π^(n) y de B contra frecuencias | `dibujarBarras` | ~270–330 × 100–170 | simple o doble (teoría/observado) |
+| Indicador de Markov y contador del log | `dibujarIndicadorMarkov`, texto del HUD | 340×22 | normal / aviso parpadeante |
+| Botón de exportación | `dibujarBotonExportar` | 150×26 | reposo / encima / descargando |
