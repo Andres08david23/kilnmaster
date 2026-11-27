@@ -2,6 +2,7 @@
 // REGLA: update solo avanza el reloj de la simulación y dibuja. Esta escena nunca cambia estados ni recursos:
 // los lee de la Simulación y le envía solicitudes.
 import { ANCHO, ALTO, COLUMNAS, FILAS, VELOCIDADES, SEMILLA, TURNOS, PASO_K_MS, SEMILLA_MARKOV, UMBRAL_RIESGO } from '../config.js';
+import { Registrador } from '../telemetria/registrador.js';
 import { COLOR_MARKOV, AVISO, mezclar, dibujarInsigniaMarkov, dibujarIndicadorMarkov, dibujarBotonExportar } from '../arte/markovArte.js';
 import { Sonido } from '../audio/sonido.js';
 import { Simulacion } from '../juego/Simulacion.js';
@@ -32,6 +33,8 @@ export class Planta extends Phaser.Scene {
     // Fase 2: cadena de Markov por vagón, Event Log y paso k marcado por un Phaser.Time.TimerEvent (pasoAutomatico: false)
     this.sim = new Simulacion({ semilla: SEMILLA, turno: this.turno, logros: this.registry.get('logros'), zonas: true,
       fase2: true, semillaMarkov: SEMILLA_MARKOV, pasoAutomatico: false });
+    this.registrador = new Registrador().conectar(this.sim); // escucha al núcleo, no a la escena
+    this.registry.set('registrador', this.registrador);
     this.gestor = new GestorEntrada();
     this.gestor.conectarTeclado(this);
     this.registry.set('sim', this.sim);
@@ -110,6 +113,7 @@ export class Planta extends Phaser.Scene {
     this.gestor.on('supervisor', () => this.sim.setSupervisor(!this.sim.supervisorActivo));
     this.gestor.on('cerrar', () => this.cerrarSuperpuestas());
     this.gestor.on('markov', (id) => this.abrirPanel(id));
+    this.gestor.on('log', () => this.listaLog.setVisible(!this.listaLog.visible));
     this.gestor.on('exportar', () => console.log('Exportar Event Log: se implementa en 5.7.6'));
     this.gestor.on('enfriamiento', () => this.sim.setEnfriamientoControlado(!this.sim.enfriamientoControlado));
 
@@ -367,12 +371,17 @@ export class Planta extends Phaser.Scene {
       return t;
     };
     boton(8, 'M Markov', () => this.gestor.markov());
+    boton(76, 'L Log', () => this.gestor.log());
     boton(144, 'E Export', () => this.gestor.exportar());
     this.btnEnf = boton(212, 'F Enfr.', () => this.gestor.enfriamiento());
     boton(348, '×8', () => this.gestor.velocidad(8));
     const pintarEnf = () => this.btnEnf.setText(this.sim.enfriamientoControlado ? 'F Enf.CTRL' : 'F Enfr.').setColor(this.sim.enfriamientoControlado ? '#7fd6ff' : '#ffffff');
     this.sim.on('enfriamiento', (d) => { pintarEnf(); this.alertar(d.activo ? '❄ Enfriamiento controlado: Enfriando = (.40, .58, .02)' : 'Enfriamiento normal: Enfriando = (.20, .72, .08)', '#2d6cb5dd'); });
     pintarEnf();
+    // Contador del log (abajo a la derecha, junto a las alertas) y botón "Exportar Event Log"
+    this.txtLog = this.add.text(ANCHO - 12, ALTO - 8, '', { ...f(11, '#cfd3d8'), backgroundColor: '#000000aa', padding: { x: 6, y: 3 } }).setOrigin(1, 1).setDepth(9000);
+    // Lista de los últimos 10 eventos (L)
+    this.listaLog = this.add.text(ANCHO - 12, ALTO - 40, '', { ...f(9, '#e6e6e6'), backgroundColor: '#000000cc', padding: { x: 6, y: 4 }, lineSpacing: 1 }).setOrigin(1, 1).setDepth(9002).setVisible(false);
     this.sim.on('markovPeligro', (d) => this.destello(d.id, COLOR_MARKOV[d.estado]));
   }
 
@@ -422,6 +431,12 @@ export class Planta extends Phaser.Scene {
     dibujarIndicadorMarkov(this.gInd, 8, 34, m && m.estado, aviso, fase);
     this.txtInd.setText(m ? `Markov ${m.id}: ${m.estado}${m.pendiente ? '▶' : ''} · riesgo(3) ${(m.riesgo * 100).toFixed(0)} %${aviso ? ' ⚠' : ''}` : 'Markov: sin cargas en el horno');
     this.txtInd.setColor(aviso ? '#ffd34a' : '#ffffff');
+    const k = this.registrador.contadores;
+    this.txtLog.setText(`Casos: ${k.abiertos} abiertos / ${k.cerrados} cerrados · Eventos: ${k.eventos}`);
+    if (this.listaLog.visible) {
+      const filas = this.registrador.ultimos(10);
+      this.listaLog.setText(['ÚLTIMOS EVENTOS DEL LOG (L)', ...filas.map((r) => `${r.Case_ID} ${r.Activity.padEnd(19)} ${r.Timestamp_Inicio.slice(11, 19)}→${(r.Timestamp_Fin || '…').slice(11, 19)} ${r.Resource_ID.padEnd(8)} ${r.Markov_State}`)].join('\n'));
+    }
   }
 
   etiquetaFlotante(vista, estado) {

@@ -364,6 +364,27 @@ export class Simulacion extends Emisor {
     return r;
   }
 
+  // Política automática del GDD (modo rápido "Generar log"): un jugador ideal que hace la acción que toca
+  // y avanza en cuanto puede. Repara los vagones quebrados con una palabra de L tras TIEMPO_REPARACION_AUTO.
+  politicaAutomatica() {
+    let hizo = true, vueltas = 0;
+    while (hizo && vueltas++ < 20) {
+      hizo = false;
+      for (const v of [...this.vagones]) {
+        if (v.automata.estado === 'Quebrado') {
+          if (!v.reparacionProgramada) { v.reparacionProgramada = true; this.reloj.programarEn(TIEMPO_REPARACION_AUTO, { tipo: 'repararAuto', id: v.id }); }
+          continue;
+        }
+        const a = this.accionSiguiente(v.id);
+        if (!a) continue;
+        if (a.tipo === 'evento' && a.etiqueta !== '⏳') { if (this.solicitar(v.id, a.evento).ok) hizo = true; }
+        else if (a.tipo === 'avanzar' && this.red.habilitada(a.transicion) && !this.motivoEsperaAvance(v.id)) {
+          if (this.solicitarTransicion(a.transicion).ok) hizo = true;
+        }
+      }
+    }
+  }
+
   // ---- Red de Petri: tokens y disparos ----
   // Vagón que ocupa una posición del circuito (o null).
   vagonEn(pos) {
