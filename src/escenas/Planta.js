@@ -355,6 +355,10 @@ export class Planta extends Phaser.Scene {
     // Insignias de Markov sobre los vagones (capa del mundo) y su color animado
     this.gMarkov = this.add.graphics().setDepth(5100);
     this.colorMk = new Map(); // id -> { estado, de, a, t0 }
+    // Indicador de Markov del HUD: arriba a la izquierda, junto al reloj (clic: abre el panel)
+    this.gInd = this.add.graphics().setDepth(9000);
+    this.txtInd = this.add.text(34, 36, '', f(11)).setDepth(9001);
+    this.add.zone(8, 34, 340, 22).setOrigin(0, 0).setDepth(9001).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.gestor.markov());
     // Segunda fila de botones táctiles (Fase 2)
     const boton = (x, texto, fn) => {
       const r = this.add.rectangle(x, 118, 64, 22, 0x3b4a66, 0.9).setOrigin(0, 0.5).setDepth(9000).setInteractive({ useHandCursor: true });
@@ -389,7 +393,7 @@ export class Planta extends Phaser.Scene {
     this.cameras.main.shake(160, 0.004);
   }
 
-  // Cada cuadro: insignias de Markov (con tween de color de 300 ms y etiqueta flotante al cambiar).
+  // Cada cuadro: insignias de Markov (con tween de color de 300 ms y etiqueta flotante al cambiar), indicador y contador.
   actualizarFase2() {
     const g = this.gMarkov; g.clear();
     const fase = this.time.now / 1000;
@@ -409,6 +413,15 @@ export class Planta extends Phaser.Scene {
       const riesgo = this.sim.riesgoVagon(v.id) >= UMBRAL_RIESGO;
       dibujarInsigniaMarkov(g, vista.pos.x + 22, vista.pos.y - 46, c.estado, { color: st.actual, pendiente: c.pendiente !== null, riesgo, fase });
     }
+    // indicador: el vagón con mayor riesgo en 3 pasos
+    const m = this.sim.vagonMasRiesgoso();
+    const aviso = !!m && m.riesgo >= UMBRAL_RIESGO;
+    if (aviso && !this._avisoPrevio) this.sonido.riesgo();
+    this._avisoPrevio = aviso;
+    this.gInd.clear();
+    dibujarIndicadorMarkov(this.gInd, 8, 34, m && m.estado, aviso, fase);
+    this.txtInd.setText(m ? `Markov ${m.id}: ${m.estado}${m.pendiente ? '▶' : ''} · riesgo(3) ${(m.riesgo * 100).toFixed(0)} %${aviso ? ' ⚠' : ''}` : 'Markov: sin cargas en el horno');
+    this.txtInd.setColor(aviso ? '#ffd34a' : '#ffffff');
   }
 
   etiquetaFlotante(vista, estado) {

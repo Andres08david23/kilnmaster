@@ -38,5 +38,8 @@ export class Sonido {
   produccion() { this.tono(660, 0.07, 'sine', 0.04); }
   logro() { [659, 784, 988, 1319].forEach((f, i) => this.tono(f, 0.16, 'triangle', 0.07, i * 0.1)); }
   deadlock() { [196, 156, 123].forEach((f, i) => this.tono(f, 0.4, 'sawtooth', 0.08, i * 0.25)); }
+  riesgo() { this.tono(880, 0.08, 'square', 0.05); this.tono(880, 0.08, 'square', 0.05, 0.14); }
+  conforme() { [784, 988].forEach((f, i) => this.tono(f, 0.1, 'triangle', 0.05, i * 0.07)); }
+  exportar() { [440, 660, 880].forEach((f, i) => this.tono(f, 0.08, 'sine', 0.05, i * 0.06)); }
   victoria() { [523, 659, 784, 1047].forEach((f, i) => this.tono(f, 0.2, 'triangle', 0.08, i * 0.12)); }
 }
