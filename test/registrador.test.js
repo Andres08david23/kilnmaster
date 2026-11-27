@@ -1,19 +1,11 @@
 // Pruebas del registrador de eventos (guía 5.7.5): orden normativo, tiempos crecientes, Case_ID únicos.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Simulacion } from '../src/juego/Simulacion.js';
+import { generarLog } from '../src/juego/generadorLog.js';
 import { ACTIVIDADES } from '../src/juego/Simulacion.js';
 import { Registrador } from '../src/telemetria/registrador.js';
 import { FECHA_BASE_LOG } from '../src/config.js';
 
-// Partida jugada con la política automática del GDD hasta n casos cerrados (el modo rápido llega en 5.7.6)
-function generarLog({ casos, semillaMarkov } = {}) {
-  const sim = new Simulacion({ fase2: true, zonas: true, autoReparar: true, ...(semillaMarkov ? { semillaMarkov } : {}) });
-  const registrador = new Registrador().conectar(sim);
-  sim.iniciar();
-  while (sim.casosCerrados < casos && sim.reloj.ahora < casos * 400) { sim.politicaAutomatica(); sim.avanzar(0.5); }
-  return { sim, registrador };
-}
 const g = generarLog({ casos: 40 });
 const filas = g.registrador.filas({ soloCerrados: true });
 const porCaso = new Map();

@@ -3,6 +3,9 @@
 // los lee de la Simulación y le envía solicitudes.
 import { ANCHO, ALTO, COLUMNAS, FILAS, VELOCIDADES, SEMILLA, TURNOS, PASO_K_MS, SEMILLA_MARKOV, UMBRAL_RIESGO } from '../config.js';
 import { Registrador } from '../telemetria/registrador.js';
+import { exportarCSV } from '../telemetria/exportarCSV.js';
+import { exportarXES } from '../telemetria/exportarXES.js';
+import { descargar, nombreArchivo } from '../telemetria/descarga.js';
 import { COLOR_MARKOV, AVISO, mezclar, dibujarInsigniaMarkov, dibujarIndicadorMarkov, dibujarBotonExportar } from '../arte/markovArte.js';
 import { Sonido } from '../audio/sonido.js';
 import { Simulacion } from '../juego/Simulacion.js';
@@ -32,7 +35,8 @@ export class Planta extends Phaser.Scene {
     this.sonido = this.registry.get('sonido');
     // Fase 2: cadena de Markov por vagón, Event Log y paso k marcado por un Phaser.Time.TimerEvent (pasoAutomatico: false)
     this.sim = new Simulacion({ semilla: SEMILLA, turno: this.turno, logros: this.registry.get('logros'), zonas: true,
-      fase2: true, semillaMarkov: SEMILLA_MARKOV, pasoAutomatico: false });
+      fase2: true, semillaMarkov: SEMILLA_MARKOV, pasoAutomatico: false, vagones: this.registry.get('vagones') || 5,
+      enfriamientoControlado: !!this.registry.get('enfriamientoInicial') });
     this.registrador = new Registrador().conectar(this.sim); // escucha al núcleo, no a la escena
     this.registry.set('registrador', this.registrador);
     this.gestor = new GestorEntrada();
@@ -114,7 +118,7 @@ export class Planta extends Phaser.Scene {
     this.gestor.on('cerrar', () => this.cerrarSuperpuestas());
     this.gestor.on('markov', (id) => this.abrirPanel(id));
     this.gestor.on('log', () => this.listaLog.setVisible(!this.listaLog.visible));
-    this.gestor.on('exportar', () => console.log('Exportar Event Log: se implementa en 5.7.6'));
+    this.gestor.on('exportar', () => this.alternarMenuExportar());
     this.gestor.on('enfriamiento', () => this.sim.setEnfriamientoControlado(!this.sim.enfriamientoControlado));
 
     // Contador de fps y tiempo de simulación (F1)
@@ -380,8 +384,19 @@ export class Planta extends Phaser.Scene {
     pintarEnf();
     // Contador del log (abajo a la derecha, junto a las alertas) y botón "Exportar Event Log"
     this.txtLog = this.add.text(ANCHO - 12, ALTO - 8, '', { ...f(11, '#cfd3d8'), backgroundColor: '#000000aa', padding: { x: 6, y: 3 } }).setOrigin(1, 1).setDepth(9000);
+    this.gExp = this.add.graphics().setDepth(9000);
+    this.estadoExp = 'reposo';
+    this.txtExp = this.add.text(ANCHO - 12 - 150 + 30, ALTO - 50, 'Exportar Event Log', f(11)).setOrigin(0, 0.5).setDepth(9001);
+    const zExp = this.add.zone(ANCHO - 162, ALTO - 63, 150, 26).setOrigin(0, 0).setDepth(9001).setInteractive({ useHandCursor: true });
+    zExp.on('pointerover', () => { if (this.estadoExp !== 'descargando') this.estadoExp = 'encima'; this.pintarExp(); });
+    zExp.on('pointerout', () => { if (this.estadoExp !== 'descargando') this.estadoExp = 'reposo'; this.pintarExp(); });
+    zExp.on('pointerdown', () => this.gestor.exportar());
+    this.pintarExp();
+    // Menú de exportación (E): CSV, XES y "Solo casos cerrados"
+    this.soloCerrados = true;
+    this.menuExp = [];
     // Lista de los últimos 10 eventos (L)
-    this.listaLog = this.add.text(ANCHO - 12, ALTO - 40, '', { ...f(9, '#e6e6e6'), backgroundColor: '#000000cc', padding: { x: 6, y: 4 }, lineSpacing: 1 }).setOrigin(1, 1).setDepth(9002).setVisible(false);
+    this.listaLog = this.add.text(ANCHO - 12, ALTO - 72, '', { ...f(9, '#e6e6e6'), backgroundColor: '#000000cc', padding: { x: 6, y: 4 }, lineSpacing: 1 }).setOrigin(1, 1).setDepth(9002).setVisible(false);
     this.sim.on('markovPeligro', (d) => this.destello(d.id, COLOR_MARKOV[d.estado]));
   }
 
@@ -400,6 +415,36 @@ export class Planta extends Phaser.Scene {
     const c = this.add.circle(v.pos.x, v.pos.y - 20, 18, color, 0.6).setDepth(5200).setBlendMode(Phaser.BlendModes.ADD);
     this.tweens.add({ targets: c, scale: 2.6, alpha: 0, duration: 500, onComplete: () => c.destroy() });
     this.cameras.main.shake(160, 0.004);
+  }
+
+  pintarExp() {
+    this.gExp.clear();
+    dibujarBotonExportar(this.gExp, ANCHO - 162, ALTO - 63, this.estadoExp);
+  }
+
+  alternarMenuExportar() {
+    if (this.menuExp.length) { this.menuExp.forEach((o) => o.destroy()); this.menuExp = []; return; }
+    const f = { fontFamily: 'monospace', fontSize: '11px', color: '#ffffff', padding: { x: 8, y: 4 } };
+    const add = (x, y, texto, fn, bg = '#3b7dd8') => {
+      const t = this.add.text(x, y, texto, { ...f, backgroundColor: bg }).setOrigin(1, 1).setDepth(9500).setInteractive({ useHandCursor: true });
+      t.on('pointerdown', fn); this.menuExp.push(t); return t;
+    };
+    add(ANCHO - 170, ALTO - 38, 'CSV', () => this.exportar('csv'));
+    add(ANCHO - 218, ALTO - 38, 'XES', () => this.exportar('xes'));
+    const chk = add(ANCHO - 170, ALTO - 64, '', () => { this.soloCerrados = !this.soloCerrados; pintar(); }, '#4a5260');
+    const pintar = () => chk.setText(`${this.soloCerrados ? '☑' : '☐'} Solo casos cerrados`);
+    pintar();
+  }
+
+  exportar(formato) {
+    const r = this.registrador, sim = this.sim;
+    const contenido = formato === 'csv' ? exportarCSV(r.filas({ soloCerrados: this.soloCerrados })) : exportarXES(r, { soloCerrados: this.soloCerrados });
+    descargar(nombreArchivo(sim.semillaMarkov, formato, `_turno${this.turno}`), contenido, formato === 'csv' ? 'text/csv;charset=utf-8' : 'application/xml');
+    this.sonido.exportar();
+    this.estadoExp = 'descargando'; this.pintarExp(); this.txtExp.setText('Descargando…');
+    this.time.delayedCall(900, () => { this.estadoExp = 'reposo'; this.pintarExp(); this.txtExp.setText('Exportar Event Log'); });
+    this.alertar(`⬇ Event Log ${formato.toUpperCase()}: ${r.casosExportables(this.soloCerrados).length} casos`, '#2e7d4fdd');
+    this.alternarMenuExportar();
   }
 
   // Cada cuadro: insignias de Markov (con tween de color de 300 ms y etiqueta flotante al cambiar), indicador y contador.
@@ -551,7 +596,7 @@ export class Planta extends Phaser.Scene {
 
   // Alerta breve abajo a la derecha (la zona de alertas del GDD se completa en el paso del HUD de partida).
   alertar(texto, fondo = '#8a2b2bdd') {
-    const t = this.add.text(ANCHO - 12, ALTO - 40 - (this.alertas.length * 20), texto, { fontFamily: 'monospace', fontSize: '12px', color: '#ffffff', backgroundColor: fondo, padding: { x: 6, y: 3 } })
+    const t = this.add.text(ANCHO - 12, ALTO - 72 - (this.alertas.length * 20), texto, { fontFamily: 'monospace', fontSize: '12px', color: '#ffffff', backgroundColor: fondo, padding: { x: 6, y: 3 } })
       .setOrigin(1, 1).setDepth(9000);
     this.alertas.push(t);
     this.tweens.add({ targets: t, alpha: 0, delay: 3500, duration: 800, onComplete: () => { this.alertas = this.alertas.filter((x) => x !== t); t.destroy(); } });

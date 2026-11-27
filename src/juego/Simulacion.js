@@ -65,9 +65,10 @@ export const LOGROS_F2 = {
 
 export class Simulacion extends Emisor {
   constructor({ semilla = SEMILLA, turno = 1, autoIniciar = true, autoReparar = false, supervisor: conSupervisor = true, logros = new Set(), zonas = false,
-    fase2 = false, semillaMarkov = SEMILLA_MARKOV, enfriamientoControlado = false, pasoAutomatico = true } = {}) {
+    fase2 = false, semillaMarkov = SEMILLA_MARKOV, enfriamientoControlado = false, sinTurno = false, vagones = 5, pasoAutomatico = true } = {}) {
     super();
     this.fase2 = fase2; // Fase 2: cadena de Markov por vagón, casos del Event Log y reglas de avance por fase térmica
+    this.sinTurno = sinTurno; // modo rápido: el turno no termina a los 180 s
     this.pasoAutomatico = pasoAutomatico; // true: el reloj del núcleo programa el paso k; false: lo marca el TimerEvent de Phaser
     this.modeloVagon = fase2 ? vagonF2JSON : vagonJSON;
     this.turno = turno;
@@ -107,6 +108,22 @@ export class Simulacion extends Emisor {
     this.bloqueada = null; // se llena con { marcado, secuencia } al llegar a un deadlock
     this.reloj.manejador = (ev, t) => this._atender(ev, t);
     if (fase2) this._iniciarFase2(semillaMarkov, enfriamientoControlado, semilla);
+    if (fase2 && vagones < 5) this._retirarVagones(5 - vagones);
+  }
+
+  // Escenario de dimensionamiento (Fase 2): menos vagones en el circuito. Se retiran desde R1 hacia atrás y la red
+  // arranca con esas posiciones libres (Vagon_X = 0, Libre_X = 1). Vagon_nuevo sigue en el patio.
+  _retirarVagones(n) {
+    const M = [...this.red.M];
+    for (let i = 0; i < n; i++) {
+      const v = this.vagones.pop();
+      const pos = this.posicion.get(v.id);
+      this.posicion.delete(v.id);
+      M[this.red.indiceP(`Vagon_${pos}`)] = 0;
+      M[this.red.indiceP(`Libre_${pos}`)] = 1;
+    }
+    this.red.reiniciar(M);
+    this.verde = this._copiaEstadoRed();
   }
 
   // ---- Fase 2: cadena de Markov del estado térmico de cada vagón ----
@@ -601,7 +618,7 @@ export class Simulacion extends Emisor {
 
   avanzar(dt) {
     const r = this.reloj.avanzar(dt);
-    if (!this.terminado && this.reloj.ahora >= DURACION_TURNO) this._terminarTurno();
+    if (!this.terminado && !this.sinTurno && this.reloj.ahora >= DURACION_TURNO) this._terminarTurno();
     return r;
   }
 

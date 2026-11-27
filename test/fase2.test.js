@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Simulacion } from '../src/juego/Simulacion.js';
+import { generarLog } from '../src/juego/generadorLog.js';
 
 test('el reloj discreto da un paso k cada 5 s de simulación', () => {
   const sim = new Simulacion({ fase2: true, zonas: true });
@@ -10,48 +11,52 @@ test('el reloj discreto da un paso k cada 5 s de simulación', () => {
   assert.equal(sim.k, 10);
 });
 
+test('Fisurado y Sobrecocido llevan el autómata del vagón a Quebrado por δ (evento no controlable)', () => {
+  const g = generarLog({ casos: 60 });
+  const quiebres = g.sim.registro.filter((r) => r.evento === 'fisurar' || r.evento === 'sobrecocer');
+  assert.ok(quiebres.length > 0);
+  for (const r of quiebres) {
+    assert.equal(r.a, 'Quebrado');
+    assert.equal(r.porJugador, false);
+    assert.ok(['Precalentado', 'Cocido', 'Enfriado'].includes(r.de));
+  }
+  // todos los cambios de los vagones están en δ del autómata de la Fase 2
+  for (const v of g.sim.vagones) for (const h of v.automata.historial) assert.equal(v.automata.delta.get(`${h.de}|${h.evento}`), h.a);
+});
+
 test('un vagón no sale de Z1 mientras la carga siga precalentando (regla de la Fase 2)', () => {
   const sim = new Simulacion({ fase2: true, zonas: true });
   sim.iniciar();
+  // hueco en R2: avanzan R1 → R2 ... hasta que Z1 quede libre y entre un vagón
   const v = sim.vagonEn('Z1');
   assert.ok(sim.solicitar(v.id, 'precalentar').ok);
   assert.equal(v.cadena.estado, 'Precalentando');
   assert.match(sim.motivoEsperaAvance(v.id), /Precalentando/);
-  assert.equal(sim.solicitarTransicion('t_avanzar_Z1').ok, false);
+  const r = sim.solicitarTransicion('t_avanzar_Z1');
+  assert.equal(r.ok, false);
 });
 
-test('Fisurado lleva el autómata del vagón a Quebrado por δ con el evento no controlable fisurar', () => {
-  const sim = new Simulacion({ fase2: true, zonas: true, pasoAutomatico: false });
-  sim.iniciar();
-  const v = sim.vagonEn('Z1');
-  sim.solicitar(v.id, 'precalentar');
-  v.cadena.rng = () => 0.95; // u = 0,95 en Precalentando cae en Fisurado (acumulada 0,92 < 0,95)
-  sim.pasoMarkov();
-  assert.equal(v.cadena.estado, 'Fisurado');
-  assert.equal(v.automata.estado, 'Quebrado');
-  const r = sim.registro.at(-1);
-  assert.equal(r.evento, 'fisurar'); assert.equal(r.porJugador, false); assert.equal(r.de, 'Precalentado');
-});
-
-test('300 pasos sin intervenir: la P estimada de las cargas no se rechaza con chi-cuadrado', () => {
-  // cargas independientes: cada vez que una se absorbe, empieza otra desde Precalentando
-  const sim = new Simulacion({ fase2: true, zonas: true, pasoAutomatico: false });
-  const v = sim.vagonEn('Z1');
-  sim.solicitar(v.id, 'precalentar');
-  let cargas = 0;
-  for (let k = 0; k < 3000; k++) {
-    if (v.cadena.absorbida || v.cadena.pendiente !== null) { v.cadena.reiniciar(); cargas++; }
-    v.cadena.paso(false);
-  }
-  const chi = sim.cadenaRef.chiCuadrado();
-  assert.ok(cargas > 300);
+test('la P estimada en una partida larga no se rechaza con chi-cuadrado (α = 0,05)', () => {
+  const g = generarLog({ casos: 300 });
+  const chi = g.sim.cadenaRef.chiCuadrado();
+  assert.ok(chi.n > 600, `pocas transiciones: ${chi.n}`);
   assert.equal(chi.rechaza, false, chi.conclusion);
 });
 
-test('sin fase2 no hay pasos k ni eventos nuevos en el autómata', () => {
+test('las 102 pruebas de la Fase 1 no usan la Fase 2: sin fase2 no hay casos ni pasos k', () => {
   const sim = new Simulacion({});
   sim.iniciar();
   for (let i = 0; i < 40; i++) sim.avanzar(0.5);
   assert.equal(sim.k, undefined);
+  assert.equal(sim.vagones[0].automata.modelo.nombre, 'vagon1');
   assert.equal(sim.vagones[0].automata.modelo.eventos.length, 5);
+});
+
+test('el escenario de 4 vagones deja dos posiciones libres en la red', () => {
+  const sim = new Simulacion({ fase2: true, zonas: true, vagones: 4 });
+  assert.equal(sim.vagones.length, 4);
+  const M = sim.red.marcado();
+  assert.equal(M.Vagon_R1, 0); assert.equal(M.Libre_R1, 1); assert.equal(M.Libre_R2, 1);
+  const vag = ['Z1', 'Z2', 'Z3', 'Z4', 'R1', 'R2'].reduce((s, p) => s + M[`Vagon_${p}`], 0);
+  assert.equal(vag, 4);
 });

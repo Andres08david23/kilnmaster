@@ -3,16 +3,22 @@
   "version": "1.0.0",
   "description": "",
   "main": "vite.config.js",
-  "directories": { "doc": "docs" },
+  "directories": {
+    "doc": "docs"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test"
+    "test": "node --test",
+    "log": "node scripts/generarLog.js analisis/logs/base 300",
+    "log:mejorado": "node scripts/generarLog.js analisis/logs/mejorado 300 --vagones 4"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "module",
-  "devDependencies": { "vite": "^8.3.8" }
+  "devDependencies": {
+    "vite": "^8.3.8"
+  }
 }
