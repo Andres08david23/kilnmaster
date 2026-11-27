@@ -73,7 +73,7 @@ Los eventos no controlables (F) se programan en el reloj con una semilla fija, a
 | Velocidad de simulación | 1, 2, 4 | Botón de velocidad |
 | Cerrar | Esc | Botón cerrar |
 | Mover y acercar la cámara | Arrastre y rueda | Arrastre y pellizco |
-| Activar o desactivar el supervisor ⚠ | M | Botón en pantalla |
+| Activar o desactivar el supervisor ⚠ | S (era M en la Fase 1; ver 14.3) | Botón en pantalla |
 
 ## 9. HUD por zonas
 | Zona | Contenido |
@@ -121,3 +121,89 @@ Con el supervisor activo, `t_agregar_vagon` está deshabilitada y el radar queda
 
 ## 13. Alcance mínimo y capacidad de Phaser 4
 Horno de 4 zonas, 5 vagones en circuito de 6 posiciones, molienda, extrusora y cortadora. Capacidad: bloom y glow térmico por zona con gradación de color (el color de cada zona cambia de frío a incandescente con la temperatura). La dirección de arte va en `docs/arte.md`.
+
+---
+
+# Fase 2: Cadenas de Markov y Minería de Procesos
+
+> Modelo: `docs/modelo/markov.md` (cadena) y `docs/log.md` (Event Log). Los valores marcados con ⚠ son decisiones de diseño del equipo.
+
+## 14.1 Cómo cambia el ciclo de juego con la incertidumbre
+- Cada carga que entra al horno tiene un **estado térmico estocástico** (Precalentando → Cociendo → Enfriando → Conforme, Fisurado o Sobrecocido) que avanza un paso k cada 30 s de horno (5 s de juego).
+- El jugador ya no decide cuándo termina una fase: **la cadena decide cuándo la carga está lista**. El anillo blanco en la insignia y la etiqueta ▶! marcan que el vagón puede salir de Z1, Z3 o Z4. Antes, el avance se bloquea con la razón.
+- Una carga lista que espera un token sigue expuesta al calor: cada paso de espera puede fisurarla o sobrecocerla. **La congestión del circuito se convierte en riesgo de calidad.**
+- Fisurado y Sobrecocido disparan los eventos no controlables F y S: el vagón pasa a Quebrado y se repara con la consola de la Fase 1. El supervisor no los puede impedir; solo se anticipan.
+- Ciclo corto: mirar la insignia y el indicador de riesgo, y mover a tiempo. Ciclo medio: llevar la carga hasta Conforme. Ciclo largo: decidir cuántos vagones mantener en el circuito y cuándo usar el enfriamiento controlado.
+
+## 14.2 Mecánica y su elemento matemático
+| Mecánica | Elemento matemático |
+|---|---|
+| La insignia del vagón cambia de color en cada paso | Muestreo de la fila i de P con u ~ U(0,1) (transformada inversa); paso k |
+| "Lista para avanzar" (▶!) | Muestra j ≠ i no peligrosa, retenida hasta disparar t_avanzar_X |
+| Carga fisurada o sobrecocida y vagón Quebrado | Estado absorbente → evento no controlable F/S por δ |
+| Panel Transitorio: riesgo en 1, 3 y 5 pasos | π^(n) = π^(0)·P^n; P(daño) = Σ π_j^(n), j ∈ {Fis, Sob} |
+| Indicador amarillo del HUD | Riesgo en 3 pasos con la matriz retenida ≥ umbral 0,25 ⚠ |
+| Pestaña Chapman-Kolmogorov | P^(m+n) = P^m·P^n |
+| Pestaña Largo plazo | Clasificación de estados; N = (I − Q)⁻¹, t = N·1, B = N·R |
+| Enfriamiento controlado (F) | Cambia la fila Enfriando: B_Conforme sube de 0,691 a 0,742 y t de 3,57 a 3,89 |
+| Vagón de reserva (compra) | Dimensionado con B: 0,309·L reparaciones por turno; token Vagon_nuevo (k = 1) |
+| Pestaña Datos de la partida | p̂_ij = n_ij / n_i y chi-cuadrado (α = 0,05) |
+| Event Log, tecla E | Casos, actividades, recursos y Markov_State (docs/log.md) |
+
+## 14.3 Controles nuevos (los de la Fase 1 se conservan)
+| Acción | Mouse y teclado | Táctil |
+|---|---|---|
+| Abrir o cerrar el panel de Markov | M, botón "Markov ▸ (M)" del HUD del vagón o clic en el indicador | Botón "M Markov" |
+| Cambiar de pestaña y mover n | Clic en la pestaña y deslizador | Tocar y arrastrar |
+| Ver los últimos 10 eventos del log | L | Botón "L Log" |
+| Exportar el Event Log (CSV, XES, solo cerrados) | E o botón "Exportar Event Log" | Botón "E Export" |
+| Enfriamiento controlado | F | Botón "F Enfr." |
+| Mapa de calor de esperas | H | Botón "H Calor" |
+| Velocidad | 1, 2, 4, 8 | Botones ×1, ×2, ×4, ×8 |
+| Supervisor activo o modo manual ⚠ | **S** (antes M: la guía reserva M para el panel de Markov) | Botón del supervisor |
+
+## 14.4 HUD nuevo
+| Zona | Contenido |
+|---|---|
+| Arriba izquierda | Reloj, turno y **k = paso**; debajo, el **indicador de Markov** (vagón de mayor riesgo, estado, riesgo en 3 pasos, parpadeo amarillo con el umbral) |
+| Sobre cada vagón | Insignia del estado de Markov (color e ícono, anillo si está listo, borde amarillo si hay riesgo) |
+| Abajo derecha | Botón "Exportar Event Log", **contador del log** ("Casos: abiertos / cerrados · Eventos: n") y, encima, las alertas |
+| Centro (superpuesto) | Panel de Markov de 640x400; no pausa la simulación |
+
+## 14.5 Puntaje de la Fase 2
+| Criterio | Puntos |
+|---|---|
+| Carga clasificada Conforme | +15 |
+| Fallo anticipado: se abrió el panel sobre el vagón cuando su riesgo superaba el umbral y la carga terminó Conforme | +20 |
+| Mantenimiento preventivo a tiempo: carga enfriada con enfriamiento controlado que termina Conforme | +10 |
+| Vagón de reserva comprado (dimensionamiento) | −40 |
+
+## 14.6 Logros nuevos
+| N.º | Logro | Condición verificable |
+|---|---|---|
+| 7 | Me anticipé | Un fallo anticipado (criterio de 14.5) |
+| 8 | Enfriamiento sabio | 3 cargas Conformes con enfriamiento controlado |
+| 9 | P validada | Chi-cuadrado no rechaza P con al menos 100 transiciones (pestaña Datos o fin de turno) |
+| 10 | Bitácora completa | Exportar un Event Log con al menos 20 casos cerrados |
+
+## 14.7 Pantalla de resultados
+Casos cerrados, tiempo medio de ciclo, pasos en horno frente a t, resultados observados frente a B, chi-cuadrado, fallos anticipados, los 10 logros y botones para exportar el log en CSV y XES.
+
+## 14.8 Política automática y escenarios del análisis
+- **Política automática del GDD** (modo rápido): ejecuta la acción de la zona en cuanto puede, avanza cuando la carga está lista y el token está libre, repara en 6 s con PCE, supervisor activo y nunca agrega el sexto vagón.
+- **Escenario base:** 5 vagones, enfriamiento normal, semilla 20260101.
+- **Mejora validada con el log** ⚠: **4 vagones en el circuito**. Con dos posiciones libres, las cargas listas esperan menos dentro del horno (opción "Vagones en el circuito" en el título).
+
+## 14.9 Criterios de aceptación de la Fase 2
+| N.º | Criterio | Cómo se comprueba |
+|---|---|---|
+| 11 | La Fase 1 sigue igual: autómatas, red, radar y sus 102 pruebas | `npm test` |
+| 12 | Cada vagón en el horno cambia de estado de Markov por pasos k y se ve en el mapa | Observar 20 pasos a ×1 |
+| 13 | Fisurado y Sobrecocido llevan el vagón a Quebrado por δ (F, S) | Historial del HUD del vagón |
+| 14 | El panel muestra π^(5), t y B iguales a Python | Comparar con `analisis/resultados_python.json` |
+| 15 | La P estimada no se rechaza con chi-cuadrado tras 1000 pasos | Pestaña Datos o `test/fase2.test.js` |
+| 16 | La misma semilla produce el mismo log | `test/registrador.test.js` |
+| 17 | El CSV y el XES se descargan y cargan en PM4Py | Exportar y `pm4py.read_xes` |
+| 18 | El log del modo rápido tiene ≥ 200 casos completos y ≥ 1000 eventos | Generar log (300 casos, 2373 actividades, 4746 eventos XES) |
+| 19 | HUD en las zonas de 14.4 y 4 logros nuevos con aviso | Comparar con 14.4 y 14.6 |
+| 20 | El indicador parpadea en amarillo cuando el riesgo en 3 pasos ≥ 25 % | Vagón cociendo con Z4 ocupada |
