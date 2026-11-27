@@ -84,6 +84,13 @@ export class Simulacion extends Emisor {
     this.reloj.manejador = (ev, t) => this._atender(ev, t);
   }
 
+  // ---- Fase 2 (base): paso k del reloj discreto. La cadena de Markov se conecta en 5.7.2 ----
+  pasoMarkov() {
+    this.k = (this.k || 0) + 1;
+    this.emit('pasoMarkov', { k: this.k, cambios: [] });
+    return [];
+  }
+
   // ---- Red de Petri: tokens y disparos ----
   // Vagón que ocupa una posición del circuito (o null).
   vagonEn(pos) {

@@ -13,7 +13,7 @@ export class Titulo extends Phaser.Scene {
       'Controles',
       'Clic o toque: seleccionar máquina y abrir su HUD',
       'P: pausa     I: inspector de la red     Esc: cerrar',
-      '1, 2, 4: velocidad     M: supervisor activo / modo manual     F1: fps y tiempo',
+      '1, 2, 4, 8: velocidad     S: supervisor activo / modo manual     M: panel de Markov     F1: fps',
       'Meta: 400, 700 y 1000 puntos en 3 turnos de 180 s sin caer en deadlock',
     ];
     this.add.text(ANCHO / 2, 230, controles.join('\n'), { fontFamily: 'monospace', fontSize: '15px', color: '#cfd3d8', align: 'center', lineSpacing: 8 }).setOrigin(0.5);
