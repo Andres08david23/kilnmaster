@@ -10,7 +10,10 @@ import { RedPetri } from '../sed/redPetri.js';
 import { colorRadar } from '../sed/cobertura.js';
 import { Emisor } from './emisor.js';
 import { POSICIONES, siguiente } from './circuito.js';
-import { SEMILLA, DURACION_TURNO, METAS } from '../config.js';
+import { SEMILLA, DURACION_TURNO, METAS, PASO_K_MS, SEMILLA_MARKOV, UMBRAL_RIESGO, TIEMPO_CARGA, TIEMPO_CLASIFICAR, TIEMPO_REPARACION_AUTO } from '../config.js';
+import { CadenaMarkov } from '../sed/markov.js';
+import markovJSON from '../sed/modelos/markov/estado_termico.json' with { type: 'json' };
+import vagonF2JSON from '../sed/modelos/vagon_fase2.json' with { type: 'json' };
 import vagonJSON from '../sed/modelos/vagon.json' with { type: 'json' };
 import maquinaJSON from '../sed/modelos/maquina_simple.json' with { type: 'json' };
 import recetaJSON from '../sed/modelos/receta_termica.json' with { type: 'json' };
@@ -28,6 +31,14 @@ export const OPERACION = { molienda: 6, extrusora: 8, cortadora: 5 }; // de inic
 export const PAUSA_REINICIO = 1; // s entre terminar e iniciar de nuevo (inicio automático)
 // Puntaje del GDD (sección 6), en puntos.
 export const PUNTOS = { lote: 100, produccion: 10, quebrado: -50, repararVagon: 30, palabraInvalida: -10, ayuda: -20, intentoBloqueado: -5 };
+// Actividades del Event Log en orden normativo (docs/log.md) y la que aparece cuando un vagón se quiebra.
+export const ACTIVIDADES = ['Cargar_vagon', 'Entrar_Z1', 'Precalentar', 'Cocer', 'Enfriar', 'Salir_horno', 'Clasificar_ladrillo', 'Descargar'];
+export const ACTIVIDAD_REPARAR = 'Reparar_vagon';
+const RECURSO_ZONA = { Z1: 'Zona_1', Z2: 'Zona_2', Z3: 'Zona_3', Z4: 'Zona_4' };
+// Actividad que termina cuando la cadena sale de cada fase térmica.
+const ACTIVIDAD_FASE = { Precalentando: 'Precalentar', Cociendo: 'Cocer', Enfriando: 'Enfriar' };
+// Zona donde termina cada fase: el vagón solo puede salir de ella cuando la cadena ya muestreó el avance.
+const SALIDA_FASE = { Z1: 'Precalentando', Z3: 'Cociendo', Z4: 'Enfriando' };
 // Letras de la receta térmica y el evento del vagón que ejecuta cada una.
 // Zona del circuito donde se ejecuta cada evento del vagón (corrección de playtest ⚠: un lote exige una vuelta completa).
 export const ZONA_EVENTO = { precalentar: ['Z1'], cocer: ['Z2', 'Z3'], enfriar: ['Z4'], descargar: ['R1'] };
@@ -44,8 +55,12 @@ export const LOGROS = {
 };
 
 export class Simulacion extends Emisor {
-  constructor({ semilla = SEMILLA, turno = 1, autoIniciar = true, autoReparar = false, supervisor: conSupervisor = true, logros = new Set(), zonas = false } = {}) {
+  constructor({ semilla = SEMILLA, turno = 1, autoIniciar = true, autoReparar = false, supervisor: conSupervisor = true, logros = new Set(), zonas = false,
+    fase2 = false, semillaMarkov = SEMILLA_MARKOV, enfriamientoControlado = false, pasoAutomatico = true } = {}) {
     super();
+    this.fase2 = fase2; // Fase 2: cadena de Markov por vagón, casos del Event Log y reglas de avance por fase térmica
+    this.pasoAutomatico = pasoAutomatico; // true: el reloj del núcleo programa el paso k; false: lo marca el TimerEvent de Phaser
+    this.modeloVagon = fase2 ? vagonF2JSON : vagonJSON;
     this.turno = turno;
     this.params = TURNO[turno];
     this.autoIniciar = autoIniciar;
@@ -71,7 +86,7 @@ export class Simulacion extends Emisor {
     }
     this.vagones = [];
     for (let i = 1; i <= 5; i++) {
-      this.vagones.push({ id: `vagon${i}`, tipo: 'vagon', automata: new Automata({ ...vagonJSON, nombre: `vagon${i}` }) });
+      this.vagones.push({ id: `vagon${i}`, tipo: 'vagon', automata: new Automata({ ...this.modeloVagon, nombre: `vagon${i}` }) });
     }
     // Red de Petri del circuito: los vagones siguen a los tokens. N2 (con el lugar Cupo) si el supervisor está activo.
     // Posición inicial: vagon1..vagon5 en Z1, Z2, Z3, Z4 y R1 (marcado M0).
@@ -82,13 +97,234 @@ export class Simulacion extends Emisor {
     this.colorPrevio = this.colorRadar();
     this.bloqueada = null; // se llena con { marcado, secuencia } al llegar a un deadlock
     this.reloj.manejador = (ev, t) => this._atender(ev, t);
+    if (fase2) this._iniciarFase2(semillaMarkov, enfriamientoControlado, semilla);
   }
 
-  // ---- Fase 2 (base): paso k del reloj discreto. La cadena de Markov se conecta en 5.7.2 ----
+  // ---- Fase 2: cadena de Markov del estado térmico de cada vagón ----
+  _iniciarFase2(semillaMarkov, enfriamientoControlado, semilla) {
+    this.semillaMarkov = semillaMarkov;
+    this.semillaPartida = semilla;
+    this.azMarkov = new Aleatorio(semillaMarkov); // todo el azar de la cadena sale de aquí (nada de Math.random)
+    this.rngMarkov = () => this.azMarkov.siguiente();
+    this.markovJSON = markovJSON;
+    this.conteoMarkov = CadenaMarkov.conteoVacio(markovJSON.estados.length); // n_ij de todas las cadenas de la partida
+    this.cadenaRef = new CadenaMarkov(markovJSON, () => 0, { conteo: this.conteoMarkov }); // teoría y estimación (no muestrea)
+    this.k = 0; // paso discreto de la cadena
+    this.pasoK = PASO_K_MS / 1000;
+    this.enfriamientoControlado = !!enfriamientoControlado;
+    this.siguienteCaso = 1;
+    this.casosAbiertos = 0;
+    this.casosCerrados = 0;
+    this.f2 = {
+      resultados: { Conforme: 0, Fisurado: 0, Sobrecocido: 0 },
+      pasosHorno: [], // pasos de cadena por carga hasta salir del horno
+      pasosUtiles: [], // pasos sin retención (comparables con t)
+      ciclos: [], // tiempo de ciclo de los casos cerrados (s de simulación)
+      esperaZona: { Z1: 0, Z2: 0, Z3: 0, Z4: 0, R1: 0, R2: 0 }, // s que los vagones listos esperaron un token
+      visitas: { Precalentando: 0, Cociendo: 0, Enfriando: 0 },
+      anticipados: 0, enfriamientosATiempo: 0, reservas: 0,
+    };
+  }
+
+  // Matriz y cadena de referencia para el panel (P vigente con la decisión del jugador).
+  get varianteMarkov() { return this.enfriamientoControlado ? 'enfriamiento_controlado' : null; }
+
+  setEnfriamientoControlado(on) {
+    this.enfriamientoControlado = !!on;
+    this.emit('enfriamiento', { activo: this.enfriamientoControlado });
+  }
+
+  // Riesgo de que la carga del vagón se dañe en k pasos con la matriz efectiva (retenida si ya está lista y esperando).
+  riesgoVagon(id, k = 3) {
+    const v = this.entidad(id);
+    if (!v || !v.cadena || v.cadena.absorbida) return 0;
+    const M = v.cadena.matriz(v.cadena.k, this.varianteMarkov);
+    const efectiva = v.cadena.pendiente !== null || this._zonaSiguienteOcupada(v) ? v.cadena.matrizRetenida(M) : M;
+    return v.cadena.riesgo(k, v.cadena.i, efectiva);
+  }
+
+  _zonaSiguienteOcupada(v) {
+    const pos = this.posicion.get(v.id);
+    if (!SALIDA_FASE[pos]) return false;
+    return !!this.vagonEn(siguiente(pos));
+  }
+
+  // Vagón con mayor riesgo en 3 pasos (para el indicador del HUD).
+  vagonMasRiesgoso() {
+    let mejor = null;
+    for (const v of this.vagones) {
+      const r = this.riesgoVagon(v.id);
+      if (v.cadena && !v.cadena.absorbida && (!mejor || r > mejor.riesgo)) mejor = { id: v.id, riesgo: r, estado: v.cadena.estado, pendiente: v.cadena.estadoPendiente };
+    }
+    return mejor;
+  }
+
+  // El panel se abrió sobre este vagón: si su riesgo supera el umbral, queda "avisado" (para el logro Me anticipé).
+  marcarAviso(id) {
+    const v = this.entidad(id);
+    if (v && v.cadena && this.riesgoVagon(id) >= UMBRAL_RIESGO) v.avisado = true;
+  }
+
+  // Un paso k de todas las cadenas, en el orden fijo de this.vagones (la semilla reproduce la partida).
   pasoMarkov() {
-    this.k = (this.k || 0) + 1;
-    this.emit('pasoMarkov', { k: this.k, cambios: [] });
-    return [];
+    if (!this.fase2) return [];
+    this.k++;
+    const cambios = [];
+    for (const v of this.vagones) {
+      if (v.ucPendiente && v.automata.puede(v.ucPendiente)) { const ev = v.ucPendiente; v.ucPendiente = null; this._ejecutar(v, ev, false); }
+      const c = v.cadena;
+      if (!c || c.absorbida) continue;
+      c.variante = this.varianteMarkov;
+      const fase = c.estado;
+      const r = c.paso(true);
+      v.pasosHorno = (v.pasosHorno || 0) + 1;
+      if (!r.retenido || r.listo) v.pasosUtiles = (v.pasosUtiles || 0) + 1; // pasos sin contar la espera por token
+      this.f2.visitas[fase] = (this.f2.visitas[fase] || 0) + 1;
+      if (r.listo) {
+        v.listoDesde = this.reloj.ahora; v.listoZona = this.posicion.get(v.id);
+        if (v.caso && v.caso.abiertas[ACTIVIDAD_FASE[fase]]) this._actFin(v, ACTIVIDAD_FASE[fase], fase);
+      }
+      if (r.peligro) {
+        if (v.caso) {
+          if (v.caso.abiertas[ACTIVIDAD_FASE[fase]]) this._actFin(v, ACTIVIDAD_FASE[fase], c.estado);
+          v.caso.atributos.fallo = c.estado;
+        }
+        const ev = markovJSON.eventosFase1[c.estado];
+        if (v.automata.puede(ev)) this._ejecutar(v, ev, false); // evento NO controlable: pasa por δ
+        else v.ucPendiente = ev; // δ no lo acepta todavía: queda para el siguiente paso
+        this.emit('markovPeligro', { id: v.id, estado: c.estado, k: this.k });
+      }
+      cambios.push({ id: v.id, ...r });
+      this.emit('markov', { id: v.id, ...r, k: this.k });
+    }
+    this.emit('pasoMarkov', { k: this.k, cambios });
+    return cambios;
+  }
+
+  // Regla de la Fase 2 sobre la red: un vagón solo sale de la última zona de una fase cuando la cadena ya muestreó el avance.
+  motivoEsperaAvance(id) {
+    if (!this.fase2) return null;
+    const v = this.entidad(id);
+    if (!v) return null;
+    const pos = this.posicion.get(id);
+    if (pos === 'R2' && v.cargando) return 'el operario está cargando el vagón';
+    if (pos === 'R1' && v.clasificando) return 'el operario está clasificando los ladrillos';
+    const c = v.cadena;
+    if (c && !c.absorbida && SALIDA_FASE[pos] === c.estado && c.pendiente === null) {
+      return `la carga sigue en ${c.estado} (cadena de Markov): espera el siguiente paso k`;
+    }
+    return null;
+  }
+
+  // ---- Fase 2: casos y actividades del Event Log (los emite el núcleo; el registrador solo los anota) ----
+  _abrirCaso(v) {
+    const id = `VAG-${String(this.siguienteCaso++).padStart(4, '0')}`;
+    const recursoVagon = `Vagon_${v.id.replace('vagon', '')}`;
+    v.caso = { id, vagon: recursoVagon, inicio: this.reloj.ahora, abiertas: {}, atributos: { vagon: recursoVagon, semilla: this.semillaMarkov, franja: `Turno_${this.turno}`, enfriamiento: 'normal' } };
+    this.casosAbiertos++;
+    this.emit('casoAbierto', { caso: id, t: this.reloj.ahora, atributos: v.caso.atributos });
+  }
+
+  _cerrarCaso(v, completo) {
+    if (!v.caso) return;
+    for (const a of Object.keys(v.caso.abiertas)) this._actFin(v, a, v.cadena ? v.cadena.estado : '');
+    const c = v.caso;
+    this.casosAbiertos--;
+    if (completo) { this.casosCerrados++; this.f2.ciclos.push(this.reloj.ahora - c.inicio); }
+    this.emit('casoCerrado', { caso: c.id, t: this.reloj.ahora, completo, atributos: c.atributos });
+    v.caso = null;
+  }
+
+  _actInicio(v, actividad, recurso, markov = '') {
+    if (!v.caso) return;
+    v.caso.abiertas[actividad] = true;
+    this.emit('actividad', { caso: v.caso.id, actividad, fase: 'inicio', t: this.reloj.ahora, recurso, markov });
+  }
+
+  _actFin(v, actividad, markov = '') {
+    if (!v.caso || !v.caso.abiertas[actividad]) return;
+    delete v.caso.abiertas[actividad];
+    this.emit('actividad', { caso: v.caso.id, actividad, fase: 'fin', t: this.reloj.ahora, markov });
+  }
+
+  _actInstante(v, actividad, recurso, markov = '') {
+    this._actInicio(v, actividad, recurso, markov);
+    this._actFin(v, actividad, markov);
+  }
+
+  _estadoMarkov(v) { return v.cadena ? v.cadena.estado : ''; }
+
+  // Consecuencias de mover un vagón (después de disparar t_avanzar_X en la red).
+  _despuesDeMoverF2(v, de, a) {
+    const c = v.cadena;
+    if (c && c.pendiente !== null && SALIDA_FASE[de]) {
+      if (v.listoDesde !== undefined) { this.f2.esperaZona[de] += this.reloj.ahora - v.listoDesde; v.listoDesde = undefined; }
+      c.realizar();
+    }
+    if (de === 'R2') {
+      if (v.listoDesde !== undefined) { this.f2.esperaZona.R2 += this.reloj.ahora - v.listoDesde; v.listoDesde = undefined; }
+      this._actInstante(v, 'Entrar_Z1', v.caso ? v.caso.vagon : '', '');
+    } else if (de === 'Z4') {
+      if (c) {
+        this.f2.pasosHorno.push(v.pasosHorno || 0);
+        this.f2.pasosUtiles.push(v.pasosUtiles || 0);
+      }
+      this._actInstante(v, 'Salir_horno', v.caso ? v.caso.vagon : '', this._estadoMarkov(v));
+      v.clasificando = true; v.clasificado = false;
+      this._actInicio(v, 'Clasificar_ladrillo', 'Operario', this._estadoMarkov(v));
+      this.reloj.programarEn(TIEMPO_CLASIFICAR, { tipo: 'clasificacionLista', id: v.id });
+    } else if (de === 'R1') {
+      // llega a R2, el patio de carga: termina el caso anterior si quedó abierto y empieza uno nuevo
+      if (v.caso) this._cerrarCaso(v, false);
+      v.cadena = null; v.clasificado = false; v.avisado = false; v.pasosHorno = 0; v.pasosUtiles = 0;
+      this._abrirCaso(v);
+      v.cargando = true;
+      this._actInicio(v, 'Cargar_vagon', 'Operario', '');
+      this.reloj.programarEn(TIEMPO_CARGA, { tipo: 'cargaLista', id: v.id });
+    }
+    if (a === 'R1' && de === 'patio') { v.cadena = null; }
+  }
+
+  // Consecuencias de un evento del autómata del vagón en la Fase 2.
+  _despuesDeVagonF2(v, evento, de, a) {
+    if (this._reparando) return; // los eventos de la palabra de reparación no abren actividades ni cadenas
+    const pos = this.posicion.get(v.id);
+    if (evento === 'precalentar') {
+      v.cadena = new CadenaMarkov(markovJSON, this.rngMarkov, { conteo: this.conteoMarkov });
+      v.cadena.variante = this.varianteMarkov;
+      v.pasosHorno = 0; v.pasosUtiles = 0; v.listoDesde = undefined;
+      this._actInicio(v, 'Precalentar', RECURSO_ZONA[pos] || pos, 'Precalentando');
+    } else if (evento === 'cocer' && de === 'Precalentado') {
+      this._actInicio(v, 'Cocer', RECURSO_ZONA[pos] || pos, this._estadoMarkov(v));
+    } else if (evento === 'enfriar' && de === 'Cocido') {
+      if (v.caso) v.caso.atributos.enfriamiento = this.enfriamientoControlado ? 'controlado' : 'normal';
+      v.enfriamientoControlado = this.enfriamientoControlado;
+      this._actInicio(v, 'Enfriar', RECURSO_ZONA[pos] || pos, this._estadoMarkov(v));
+    } else if (evento === 'descargar') {
+      this._actInstante(v, 'Descargar', 'Operario', v.caso ? v.caso.atributos.resultado || '' : '');
+      this._cerrarCaso(v, !!(v.caso && v.clasificado));
+      v.cadena = null; v.clasificado = false;
+    }
+    if (a === 'Quebrado') {
+      v.tQuebrado = this.reloj.ahora;
+      if (v.caso) {
+        v.caso.atributos.quebrado = true;
+        // las actividades térmicas abiertas terminan cuando la carga se quiebra
+        for (const act of ['Precalentar', 'Cocer', 'Enfriar']) if (v.caso.abiertas[act]) this._actFin(v, act, this._estadoMarkov(v));
+        this._actInicio(v, ACTIVIDAD_REPARAR, 'Operario', this._estadoMarkov(v));
+      }
+    }
+  }
+
+  // Clasificación terminada: el resultado es el estado absorbente de la cadena.
+  _clasificar(v) {
+    v.clasificando = false; v.clasificado = true;
+    const c = v.cadena;
+    const resultado = c ? c.estado : 'Sin_coccion';
+    if (v.caso) v.caso.atributos.resultado = resultado;
+    this._actFin(v, 'Clasificar_ladrillo', resultado);
+    if (this.f2.resultados[resultado] !== undefined) this.f2.resultados[resultado]++;
+    this.emit('clasificacion', { id: v.id, resultado, caso: v.caso && v.caso.id });
   }
 
   // ---- Red de Petri: tokens y disparos ----
@@ -111,6 +347,14 @@ export class Simulacion extends Emisor {
       this.emit('transicionBloqueada', { transicion: nombre, razon, supervisor: true });
       return { ok: false, bloqueado: true, razon };
     }
+    if (this.fase2 && nombre.startsWith('t_avanzar_')) {
+      const quien = this.vagonEn(nombre.replace('t_avanzar_', ''));
+      const espera = quien && this.motivoEsperaAvance(quien.id);
+      if (espera) {
+        this.emit('transicionBloqueada', { transicion: nombre, razon: espera, markov: true });
+        return { ok: false, razon: espera, espera: true };
+      }
+    }
     if (!this.red.habilitada(nombre)) {
       const m = this.red.motivoBloqueo(nombre);
       let razon = `${nombre} no está habilitada`;
@@ -124,7 +368,7 @@ export class Simulacion extends Emisor {
     let mov = null;
     if (nombre === 't_agregar_vagon') {
       const id = `vagon${this.vagones.length + 1}`;
-      const v = { id, tipo: 'vagon', automata: new Automata({ ...vagonJSON, nombre: id }) };
+      const v = { id, tipo: 'vagon', automata: new Automata({ ...this.modeloVagon, nombre: id }) };
       this.vagones.push(v);
       this.posicion.set(id, 'R1');
       mov = { id, de: 'patio', a: 'R1', nuevo: true };
@@ -134,6 +378,7 @@ export class Simulacion extends Emisor {
       const a = siguiente(de);
       this.posicion.set(v.id, a);
       mov = { id: v.id, de, a };
+      if (this.fase2) this._despuesDeMoverF2(v, de, a);
     }
     const info = { transicion: nombre, antes, despues: [...this.red.M], conflictos: hab, ...mov };
     this.emit('ficha', info);
@@ -187,6 +432,10 @@ export class Simulacion extends Emisor {
     this.red.reiniciar(v.M);
     this.supervisorActivo = v.supervisor;
     this.bloqueada = null;
+    if (this.fase2) {
+      // las posiciones vuelven atrás: los casos abiertos quedan incompletos y las cargas se reinician
+      for (const x of this.vagones) { this._cerrarCaso(x, false); x.cadena = null; x.cargando = false; x.clasificando = false; x.listoDesde = undefined; }
+    }
     this.emit('reintento', this._copiaEstadoRed());
     if (activarSupervisor) this.setSupervisor(true);
     this.emit('radar', this.colorRadar());
@@ -234,7 +483,9 @@ export class Simulacion extends Emisor {
       const espera = (ev === 'cocer' || ev === 'enfriar') && this.reloj.ahora < (e.ocupadoHasta || 0);
       return { tipo: 'evento', evento: ev, etiqueta: espera ? '⏳' : { precalentar: 'P', cocer: 'C', enfriar: 'E', descargar: 'D' }[ev] };
     }
-    return { tipo: 'avanzar', transicion: `t_avanzar_${pos}`, etiqueta: '▶' };
+    const espera = this.motivoEsperaAvance(id);
+    if (espera) return { tipo: 'espera', etiqueta: '⏳', razon: espera };
+    return { tipo: 'avanzar', transicion: `t_avanzar_${pos}`, etiqueta: e.cadena && e.cadena.pendiente !== null ? '▶!' : '▶' };
   }
 
   setSupervisor(activo) {
@@ -268,6 +519,9 @@ export class Simulacion extends Emisor {
 
   // Arranca la planta: las máquinas empiezan su primer ciclo.
   iniciar() {
+    // Reloj discreto: un paso k cada PASO_K_MS. En la partida lo marca el Phaser.Time.TimerEvent de la escena Planta;
+    // en el modo rápido y en las pruebas (sin Phaser) lo programa el calendario del reloj del núcleo.
+    if (this.fase2 && this.pasoAutomatico) this.reloj.programarEn(this.pasoK, { tipo: 'pasoK' });
     if (this.autoIniciar) {
       let k = 0;
       for (const m of this.maquinas.values()) this.reloj.programarEn(0.5 + 0.5 * k++, { tipo: 'iniciar', id: m.id });
@@ -338,6 +592,9 @@ export class Simulacion extends Emisor {
       const faltan = (e.ocupadoHasta - this.reloj.ahora).toFixed(1);
       return { ok: false, razon: `cocción en curso: faltan ${faltan} s` };
     }
+    if (this.fase2 && e.tipo === 'vagon' && evento === 'descargar' && e.clasificando) {
+      return { ok: false, razon: 'el operario está clasificando los ladrillos' };
+    }
     if (e.tipo === 'vagon' && evento === 'limpiar_vagon') {
       return { ok: false, razon: 'limpiar_vagon solo se ejecuta desde la consola de reparación (palabra de L)' };
     }
@@ -357,6 +614,7 @@ export class Simulacion extends Emisor {
     const reg = { t: this.reloj.ahora, entidad: e.id, evento, de, a, porJugador };
     this.registro.push(reg);
     this.emit('cambio', e, reg);
+    if (e.tipo === 'vagon' && this.fase2) this._despuesDeVagonF2(e, evento, de, a);
     if (e.tipo === 'vagon') {
       if (a === 'Quebrado') { e.intentosReparacion = 0; this.estadisticas.quebrados++; this.sumar(PUNTOS.quebrado, 'vagón quebrado'); this.emit('alerta', { tipo: 'quebrado', id: e.id }); }
       if (evento === 'descargar') { this._logro('primerLote'); e.lotes = (e.lotes || 0) + 1; this.sumar(PUNTOS.lote, 'lote completado'); this.emit('lote', e); }
@@ -399,8 +657,15 @@ export class Simulacion extends Emisor {
       this.emit('reparacion', { id, palabra, ...res });
       return res;
     }
+    this._reparando = true;
     this._ejecutar(e, 'limpiar_vagon', true);
     for (const c of palabra) this._ejecutar(e, MAPA_RECETA[c], true);
+    this._reparando = false;
+    if (this.fase2) {
+      e.reparacionProgramada = false;
+      if (e.cadena && e.cadena.absorbida) e.ucPendiente = null;
+      this._actFin(e, ACTIVIDAD_REPARAR, this._estadoMarkov(e));
+    }
     this.sumar(PUNTOS.repararVagon, 'vagón reparado');
     if (!e.intentosReparacion) this._logro('recetaPerfecta'); // primer intento
     const res = { ok: true, evaluacion: r };
@@ -419,6 +684,16 @@ export class Simulacion extends Emisor {
   }
 
   _atender(ev, t) {
+    if (ev.tipo === 'pasoK') { this.pasoMarkov(); this.reloj.programarEn(this.pasoK, ev); return; }
+    if (ev.tipo === 'cargaLista' || ev.tipo === 'clasificacionLista' || ev.tipo === 'repararAuto') {
+      const v = this.entidad(ev.id);
+      if (!v) return;
+      if (ev.tipo === 'cargaLista') { v.cargando = false; v.listoDesde = this.reloj.ahora; this._actFin(v, 'Cargar_vagon', ''); }
+      else if (ev.tipo === 'clasificacionLista') this._clasificar(v);
+      else if (v.automata.estado === 'Quebrado') this.repararVagon(v.id, 'PCE');
+      this.emit('cambio', v, { evento: ev.tipo });
+      return;
+    }
     const e = this.entidad(ev.id);
     if (!e || !e.automata.puede(ev.tipo)) return; // el estado cambió y el evento ya no aplica
     if (ev.tipo === 'iniciar' && e.tipo === 'maquina') {

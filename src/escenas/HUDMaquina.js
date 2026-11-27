@@ -28,7 +28,7 @@ export class HUDMaquina extends Phaser.Scene {
     this.add.text(bx + 42, by, '✕ Cerrar', { fontFamily: 'monospace', fontSize: '11px', color: '#ffffff' }).setOrigin(0.5);
     cerrar.on('pointerdown', () => this.gestor.cerrar());
     this.titulo = this.add.text(izq, 22, '', { fontFamily: 'monospace', fontSize: '16px', color: hex(PALETA.texto) });
-    this.subtitulo = this.add.text(izq, 44, '', { fontFamily: 'monospace', fontSize: '12px', color: '#9aa3ad' });
+    this.subtitulo = this.add.text(izq, 44, '', { fontFamily: 'monospace', fontSize: '11px', color: '#9aa3ad', wordWrap: { width: PANEL.w - 32 } });
 
     this.grafo = new GrafoAutomata(this, PANEL.x, 150, modelo, {
       colores: COLOR_ESTADO[tipo === 'vagon' ? 'Vagon' : 'Maquina'],
@@ -50,6 +50,7 @@ export class HUDMaquina extends Phaser.Scene {
     this.alRefrescar = () => { if (this.scene.isActive()) this.refrescar(); };
     this.sim.on('supervisor', this.alRefrescar);
     this.sim.on('ficha', this.alRefrescar);
+    this.sim.on('pasoMarkov', this.alRefrescar);
     this.input.keyboard.on('keydown', (ev) => this.teclaConsola(ev));
     this.refrescar();
     const cb = (e, reg) => {
@@ -64,6 +65,7 @@ export class HUDMaquina extends Phaser.Scene {
     this.events.once('shutdown', () => {
       this.sim.off('supervisor', this.alRefrescar);
       this.sim.off('ficha', this.alRefrescar);
+      this.sim.off('pasoMarkov', this.alRefrescar);
       this.sim.off('transicionBloqueada', this.alBloqueo);
       this.sim.off('cambio', cb);
       this.sim.off('respuesta', this.alRespuesta);
@@ -81,6 +83,13 @@ export class HUDMaquina extends Phaser.Scene {
       return { r, t, clave };
     };
     this.tabs = [mk(x0, 'Autómata', 'automata'), mk(x0 + 94, 'Composición', 'comp')];
+    if (this.sim.fase2) {
+      // Fase 2: abre el panel de Markov de este vagón (equivale a la tecla M sobre él)
+      const bx = PANEL.x + PANEL.w / 2 - 194, by = ALTO - 24;
+      const r = this.add.rectangle(bx, by, 92, 24, 0xa0571a, 0.95).setOrigin(0, 0.5).setInteractive({ useHandCursor: true });
+      this.add.text(bx + 46, by, 'Markov ▸ (M)', { fontFamily: 'monospace', fontSize: '11px', color: '#ffffff' }).setOrigin(0.5);
+      r.on('pointerdown', () => this.gestor.markov(this.idEntidad));
+    }
   }
 
   vistaComposicion() {
@@ -97,7 +106,7 @@ export class HUDMaquina extends Phaser.Scene {
       `|G1 ‖ G2| = ${s.composicion.estados.length} estados alcanzables (compara con Supremica)`,
       '',
       s.supervisorActivo ? `Estado compuesto actual: ${s.estadoComposicion(this.idEntidad)}` : 'Modo MANUAL: la especificación no actúa sobre el jugador.',
-      `Prohibido: Quebrado  ·  Σuc = ∅`,
+      s.fase2 ? 'Prohibido: Quebrado · Σuc = {F fisurar, S sobrecocer} (Fase 2):\n el supervisor no puede impedirlos; se anticipan con el panel de Markov' : `Prohibido: Quebrado  ·  Σuc = ∅`,
       ...(s.deshabilitados(this.idEntidad).length
         ? ['Deshabilitados:', ...s.deshabilitados(this.idEntidad).map((d) => ` ${d.razon}`)]
         : ['Deshabilitados: ninguno']),
@@ -110,12 +119,15 @@ export class HUDMaquina extends Phaser.Scene {
   refrescar() {
     const a = this.ent.automata;
     this.titulo.setText(`${this.ent.id}  ·  estado: ${a.estado}${a.esMarcado() ? '  (marcado)' : ''}`);
-    this.subtitulo.setText(`Autómata ${a.nombre}: ${a.modelo.estados.length} estados, ${a.modelo.eventos.length} eventos`);
+    const c = this.ent.cadena;
+    const mk = c ? ` · Markov: ${c.estado}${c.estadoPendiente ? ` (listo → ${c.estadoPendiente})` : ''} · riesgo(3) ${(this.sim.riesgoVagon(this.idEntidad) * 100).toFixed(0)} %` : '';
+    this.subtitulo.setText(`Autómata: ${a.modelo.estados.length} estados, ${a.modelo.eventos.length} eventos${mk}`);
     this.botones.forEach((b) => b.destroy());
     this.botones = [];
     const deshab = new Map(this.sim.deshabilitados(this.idEntidad).map((d) => [d.evento, d.razon]));
     this.grafo.setDeshabilitados([...deshab.keys()]);
-    const eventos = a.eventosActivos();
+    // Fase 2: los eventos no controlables de la cadena (F, S) se ven en el grafo pero no llevan botón
+    const eventos = a.eventosActivos().filter((ev) => !(this.sim.fase2 && this.ent.tipo === 'vagon' && !a.esControlable(ev)));
     const izq = PANEL.x - PANEL.w / 2 + 16;
     eventos.forEach((ev, i) => {
       const x = izq + i * 118, y = 284;
@@ -150,6 +162,8 @@ export class HUDMaquina extends Phaser.Scene {
       const txt = this.add.text(x + 75, y, `▶ Avanzar (${pos})`, { fontFamily: 'monospace', fontSize: '11px', color: '#ffffff' }).setOrigin(0.5);
       rect.on('pointerdown', () => this.gestor.solicitarTransicion(t));
       rect.on('pointerover', () => {
+        const espera = this.sim.motivoEsperaAvance(this.idEntidad);
+        if (espera) { this.tooltip.setText(`⏳ ${t}: ${espera}`); return; }
         const m = this.sim.red.motivoBloqueo(t);
         this.tooltip.setText(m ? `${t} bloqueada: ${m.tipo === 'falta_token' ? 'falta un token en' : 'capacidad k = 1 de'} ${m.lugar}` : `${t}: Pre = Vagon_${pos} + Libre_siguiente`);
       }).on('pointerout', () => this.tooltip.setText(''));

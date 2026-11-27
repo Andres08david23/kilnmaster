@@ -92,18 +92,25 @@ export class GrafoAutomata {
     flecha(g, ix - R - 3, iy, 0, 0xcfd3d8);
     // aristas
     const contador = {};
+    // transiciones con el mismo origen y destino comparten una arista con las etiquetas juntas (p. ej. "E,F,S")
+    const grupos = new Map();
     for (const [de, ev, a] of this.modelo.transiciones) {
-      const par = [de, a].sort().join('|');
+      const k = `${de}|${a}`;
+      if (!grupos.has(k)) grupos.set(k, { de, a, eventos: [] });
+      grupos.get(k).eventos.push(ev);
+    }
+    for (const { de, a, eventos } of grupos.values()) {
+      const ev = eventos[0];
       const hayInversa = de !== a && this.modelo.transiciones.some((t) => t[0] === a && t[2] === de);
-      let indice = de === a ? (contador[de + '*'] = (contador[de + '*'] || 0) + 1) - 1 : hayInversa ? (de < a ? 1 : 1) : 0;
-      const deshab = de === this.estadoActual && this.deshabilitados.has(ev);
-      const esUltima = this.ultima && this.ultima[0] === de && this.ultima[1] === ev && this.ultima[2] === a;
+      const indice = de === a ? (contador[de + '*'] = (contador[de + '*'] || 0) + 1) - 1 : hayInversa ? 1 : 0;
+      const deshab = de === this.estadoActual && eventos.some((e) => this.deshabilitados.has(e));
+      const esUltima = this.ultima && this.ultima[0] === de && eventos.includes(this.ultima[1]) && this.ultima[2] === a;
       const color = deshab ? PALETA.deshabilitado : esUltima ? 0xffffff : 0x9aa3ad;
       const c = this._curva(de, a, indice);
       g.lineStyle(esUltima ? 4 : 2, color, 1);
       g.strokePoints(c.pts, false);
       flecha(g, c.fin.x, c.fin.y, c.fin.ang, color);
-      const t = this.scene.add.text(c.medio.x, c.medio.y, this._codigo(ev), { ...estilo, color: deshab ? '#ff9a9a' : '#ffffff' }).setOrigin(0.5);
+      const t = this.scene.add.text(c.medio.x, c.medio.y, eventos.map((e) => this._codigo(e)).join(','), { ...estilo, color: deshab ? '#ff9a9a' : '#ffffff' }).setOrigin(0.5);
       this.contenedor.add(t);
       this.etiquetas.push(t);
     }

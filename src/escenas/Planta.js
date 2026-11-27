@@ -2,6 +2,7 @@
 // REGLA: update solo avanza el reloj de la simulación y dibuja. Esta escena nunca cambia estados ni recursos:
 // los lee de la Simulación y le envía solicitudes.
 import { ANCHO, ALTO, COLUMNAS, FILAS, VELOCIDADES, SEMILLA, TURNOS, PASO_K_MS, SEMILLA_MARKOV, UMBRAL_RIESGO } from '../config.js';
+import { COLOR_MARKOV, AVISO, mezclar, dibujarInsigniaMarkov, dibujarIndicadorMarkov, dibujarBotonExportar } from '../arte/markovArte.js';
 import { Sonido } from '../audio/sonido.js';
 import { Simulacion } from '../juego/Simulacion.js';
 import { POSICIONES, CELDA, CELDA_PATIO, RIELES, CELDAS_MAQUINA, TEMPERATURA_ZONA } from '../juego/circuito.js';
@@ -28,7 +29,9 @@ export class Planta extends Phaser.Scene {
     if (!this.registry.get('logros')) this.registry.set('logros', new Set());
     if (!this.registry.get('sonido')) this.registry.set('sonido', new Sonido());
     this.sonido = this.registry.get('sonido');
-    this.sim = new Simulacion({ semilla: SEMILLA, turno: this.turno, logros: this.registry.get('logros'), zonas: true });
+    // Fase 2: cadena de Markov por vagón, Event Log y paso k marcado por un Phaser.Time.TimerEvent (pasoAutomatico: false)
+    this.sim = new Simulacion({ semilla: SEMILLA, turno: this.turno, logros: this.registry.get('logros'), zonas: true,
+      fase2: true, semillaMarkov: SEMILLA_MARKOV, pasoAutomatico: false });
     this.gestor = new GestorEntrada();
     this.gestor.conectarTeclado(this);
     this.registry.set('sim', this.sim);
@@ -108,6 +111,7 @@ export class Planta extends Phaser.Scene {
     this.gestor.on('cerrar', () => this.cerrarSuperpuestas());
     this.gestor.on('markov', (id) => this.abrirPanel(id));
     this.gestor.on('exportar', () => console.log('Exportar Event Log: se implementa en 5.7.6'));
+    this.gestor.on('enfriamiento', () => this.sim.setEnfriamientoControlado(!this.sim.enfriamientoControlado));
 
     // Contador de fps y tiempo de simulación (F1)
     this.info = this.add.text(8, 146, '', { fontFamily: 'monospace', fontSize: '13px', color: '#ffffff', backgroundColor: '#000000aa' })
@@ -348,6 +352,9 @@ export class Planta extends Phaser.Scene {
     const f = (px, color = '#ffffff') => ({ fontFamily: 'monospace', fontSize: `${px}px`, color });
     // Reloj discreto: Phaser.Time.TimerEvent con delay = PASO_K_MS / velocidad que llama a sim.pasoMarkov()
     this.crearTimerK();
+    // Insignias de Markov sobre los vagones (capa del mundo) y su color animado
+    this.gMarkov = this.add.graphics().setDepth(5100);
+    this.colorMk = new Map(); // id -> { estado, de, a, t0 }
     // Segunda fila de botones táctiles (Fase 2)
     const boton = (x, texto, fn) => {
       const r = this.add.rectangle(x, 118, 64, 22, 0x3b4a66, 0.9).setOrigin(0, 0.5).setDepth(9000).setInteractive({ useHandCursor: true });
@@ -357,7 +364,12 @@ export class Planta extends Phaser.Scene {
     };
     boton(8, 'M Markov', () => this.gestor.markov());
     boton(144, 'E Export', () => this.gestor.exportar());
+    this.btnEnf = boton(212, 'F Enfr.', () => this.gestor.enfriamiento());
     boton(348, '×8', () => this.gestor.velocidad(8));
+    const pintarEnf = () => this.btnEnf.setText(this.sim.enfriamientoControlado ? 'F Enf.CTRL' : 'F Enfr.').setColor(this.sim.enfriamientoControlado ? '#7fd6ff' : '#ffffff');
+    this.sim.on('enfriamiento', (d) => { pintarEnf(); this.alertar(d.activo ? '❄ Enfriamiento controlado: Enfriando = (.40, .58, .02)' : 'Enfriamiento normal: Enfriando = (.20, .72, .08)', '#2d6cb5dd'); });
+    pintarEnf();
+    this.sim.on('markovPeligro', (d) => this.destello(d.id, COLOR_MARKOV[d.estado]));
   }
 
   crearTimerK() {
@@ -366,6 +378,42 @@ export class Planta extends Phaser.Scene {
       delay: PASO_K_MS / this.reloj.velocidad, loop: true,
       callback: () => { if (!this.reloj.pausado && !this.sim.terminado && !this.sim.bloqueada) this.sim.pasoMarkov(); },
     });
+  }
+
+  // Destello breve (glow) sobre el vagón cuando entra en un estado peligroso, con temblor leve de cámara.
+  destello(id, color) {
+    const v = this.vistas.get(id);
+    if (!v) return;
+    const c = this.add.circle(v.pos.x, v.pos.y - 20, 18, color, 0.6).setDepth(5200).setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({ targets: c, scale: 2.6, alpha: 0, duration: 500, onComplete: () => c.destroy() });
+    this.cameras.main.shake(160, 0.004);
+  }
+
+  // Cada cuadro: insignias de Markov (con tween de color de 300 ms y etiqueta flotante al cambiar).
+  actualizarFase2() {
+    const g = this.gMarkov; g.clear();
+    const fase = this.time.now / 1000;
+    for (const v of this.sim.vagones) {
+      const vista = this.vistas.get(v.id);
+      const c = v.cadena;
+      if (!vista || !c) { this.colorMk.delete(v.id); continue; }
+      let st = this.colorMk.get(v.id);
+      if (!st || st.estado !== c.estado) {
+        const de = st ? st.actual : COLOR_MARKOV[c.estado];
+        st = { estado: c.estado, de, a: COLOR_MARKOV[c.estado], t0: this.time.now, actual: de };
+        this.colorMk.set(v.id, st);
+        this.etiquetaFlotante(vista, c.estado);
+      }
+      const f = Math.min(1, (this.time.now - st.t0) / 300);
+      st.actual = mezclar(st.de, st.a, f);
+      const riesgo = this.sim.riesgoVagon(v.id) >= UMBRAL_RIESGO;
+      dibujarInsigniaMarkov(g, vista.pos.x + 22, vista.pos.y - 46, c.estado, { color: st.actual, pendiente: c.pendiente !== null, riesgo, fase });
+    }
+  }
+
+  etiquetaFlotante(vista, estado) {
+    const t = this.add.text(vista.pos.x + 22, vista.pos.y - 60, estado, { fontFamily: 'monospace', fontSize: '10px', color: '#ffffff', backgroundColor: '#' + COLOR_MARKOV[estado].toString(16).padStart(6, '0') + 'cc', padding: { x: 3, y: 1 } }).setOrigin(0.5).setDepth(5300);
+    this.tweens.add({ targets: t, y: t.y - 18, alpha: 0, delay: 500, duration: 700, onComplete: () => t.destroy() });
   }
 
   abrirPanel(id = null) {
@@ -571,7 +619,8 @@ export class Planta extends Phaser.Scene {
     this.animarMaquinas();
     this.pintarPistas();
     this.clasificar(); // objetos nuevos (p. ej. los gráficos que se redibujan) se asignan a su cámara en cada cuadro
-    this.txtReloj.setText(`T${this.turno}/${TURNOS} · ${Math.min(180, this.reloj.ahora).toFixed(0)}/180 s · k = ${this.sim.k || 0} · ×${this.reloj.velocidad}${this.reloj.pausado ? ' · PAUSA' : ''}`);
+    this.txtReloj.setText(`T${this.turno}/${TURNOS} · ${Math.min(180, this.reloj.ahora).toFixed(0)}/180 s · k = ${this.sim.k} · ×${this.reloj.velocidad}${this.reloj.pausado ? ' · PAUSA' : ''}`);
+    this.actualizarFase2();
     // Con el HUD de una entidad abierto (panel a la derecha) el puntaje se corre a la izquierda y el radar se oculta
     const hud = this.scene.isActive('HUDMaquina');
     this.txtPuntos.setX(hud ? 380 : ANCHO / 2);
