@@ -1,3 +1,4 @@
+import './menu/visitas.js';
 // Punto de entrada. Phaser 4.2.1 se carga por CDN en index.html: aquí se usa el objeto global Phaser.
 import { ANCHO, ALTO } from './config.js';
 import { Arranque } from './escenas/Arranque.js';

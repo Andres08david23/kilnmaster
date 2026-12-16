@@ -101,7 +101,7 @@ Las figuras y métricas quedan en `analisis/salidas/`. Graphviz debe estar insta
 
 ## Tutorial y ranking global
 
-En el menú, **Cómo jugar** abre cuatro ejercicios de práctica. **Iniciar** solicita un alias público. Al terminar un turno se publica su puntaje y se conserva el máximo por alias, ignorando mayúsculas. Los empates comparten puesto. El ranking es recreativo: usa alias, sin cuentas ni verificación de identidad.
+En el menú, **Cómo jugar** abre una guía visual de siete pasos con las máquinas y el recorrido de los vagones. **Iniciar** solicita un alias público. Al terminar un turno se publica su puntaje y se conserva el máximo por alias, ignorando mayúsculas. Los empates comparten puesto. El ranking es recreativo: usa alias, sin cuentas ni verificación de identidad.
 
 ### Publicar en Netlify
 Desde la carpeta que contiene este README, con Node 22.12+ o 24:

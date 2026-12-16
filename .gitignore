@@ -6,3 +6,5 @@ analisis/logs/*.xes
 __pycache__/
 
 .ranking-local.json*
+
+.visitas-local.json*
