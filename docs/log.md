@@ -45,3 +45,11 @@ Sale de la red de Petri de la Fase 1: es el recorrido R2 → Z1 → Z2 → Z3 �
 ## 6. Generación
 - **En la partida:** el registrador escucha los eventos del núcleo (`casoAbierto`, `actividad`, `casoCerrado` de `Simulacion`), no los de las escenas. La tecla E abre el menú de exportación, L muestra los últimos 10 eventos y el contador está abajo a la derecha.
 - **Modo rápido:** el botón "Generar log" del título o `node scripts/generarLog.js analisis/logs/base 300` (`npm run log`). Corre solo el núcleo con la política automática del GDD: hace la acción que toca, avanza en cuanto puede y repara en 6 s con la palabra PCE. Sigue hasta 300 casos cerrados. Con la misma semilla, el log sale idéntico (lo comprueba `test/registrador.test.js`).
+
+## 7. Experimento térmico del Laboratorio 2
+
+Cada escenario cierra 300 recorridos con cinco vagones y semilla Markov 20260101. Los prefijos son `base_termico` (normal) y `controlado`. Los prefijos históricos `base` y `mejorado` corresponden a cinco y cuatro vagones con enfriamiento normal. El README incluye los comandos para reproducirlos.
+
+El XES guarda la cantidad de vagones y el enfriamiento de la configuración al abrir el caso. Si el vagón alcanza Enfriar, actualiza el modo al vigente en esa fase. En el experimento el modo permanece fijo. La fecha `instante_dano` identifica el paso térmico de fisura o sobrecocción, incluso si la reparación empieza después. Una carga conforme carece de esa marca. El CSV conserva sus siete columnas.
+
+La espera en horno suma los intervalos entre actividades desde la entrada hasta Salir_horno, incluido el hueco que termina en Reparar_vagon. La marca de daño divide cada intervalo en minutos previos y posteriores. El patio y el servicio de reparación se contabilizan aparte. Para registros históricos sin la marca se aproxima el instante con el fin del servicio dañado o el inicio de la reparación durante una retención.

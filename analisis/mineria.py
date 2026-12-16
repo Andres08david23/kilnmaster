@@ -7,22 +7,25 @@ import warnings
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import numpy as np
+from scipy.stats import binomtest
 import pandas as pd
 import pm4py
+from experimento import validar_registro, teoria, esperas_por_caso, RESULTADOS
 
 warnings.filterwarnings("ignore")
 LOG = sys.argv[1] if len(sys.argv) > 1 else "analisis/logs/base.csv"
 ETQ = sys.argv[2] if len(sys.argv) > 2 else LOG.split("/")[-1].split(".")[0]
 NORMATIVO = "analisis/modelo_normativo.pnml"
 OUT = f"analisis/salidas/{ETQ}_"
-FASES = ["Precalentar", "Cocer", "Enfriar"]
 res = {"log": LOG}
 
 # 1. Cargar y preparar el log (CSV exportado por el simulador). Minutos = minutos de planta (1 paso k = 30 s).
 df = pd.read_csv(LOG, encoding="utf-8-sig")
 df["Timestamp_Inicio"] = pd.to_datetime(df["Timestamp_Inicio"], utc=True)
 df["Timestamp_Fin"] = pd.to_datetime(df["Timestamp_Fin"], utc=True)
+config, danos = validar_registro(LOG, df)
+res["configuracion"] = config
+res["teoria"] = teoria(config["enfriamiento"])
 log = pm4py.format_dataframe(df, case_id="Case_ID", activity_key="Activity",
                              timestamp_key="Timestamp_Fin", start_timestamp_key="Timestamp_Inicio")
 log = log.rename(columns={"Resource_ID": "org:resource"})
@@ -45,23 +48,24 @@ net_a, im_a, fm_a = pm4py.discover_petri_net_alpha(log)
 pm4py.save_vis_petri_net(net_a, im_a, fm_a, OUT + "alpha.png")
 heu = pm4py.discover_heuristics_net(log, dependency_threshold=0.9)
 pm4py.save_vis_heuristics_net(heu, OUT + "heuristic_causal_net.png")
-arbol = pm4py.discover_process_tree_inductive(log, noise_threshold=0.2)
+arbol = pm4py.discover_process_tree_inductive(log, noise_threshold=0.0)
 pm4py.save_vis_process_tree(arbol, OUT + "process_tree.png")
 pm4py.save_vis_bpmn(pm4py.convert_to_bpmn(arbol), OUT + "bpmn.png")
 net, im, fm = pm4py.convert_to_petri_net(arbol)
 pm4py.write_pnml(net, im, fm, OUT + "modelo_descubierto.pnml")
-arbol0 = pm4py.discover_process_tree_inductive(log, noise_threshold=0.0)
-pm4py.save_vis_process_tree(arbol0, OUT + "process_tree_sin_ruido.png")
+pm4py.save_vis_petri_net(net, im, fm, OUT + "workflow_net.png")
+arbol0 = pm4py.discover_process_tree_inductive(log, noise_threshold=0.2)
+pm4py.save_vis_process_tree(arbol0, OUT + "process_tree_ruido_02.png")
 res["process_tree"] = str(arbol)
-res["process_tree_sin_ruido"] = str(arbol0)
+res["process_tree_ruido_02"] = str(arbol0)
 res["descubrimiento"] = {
     "DFG": {"actividades": len({a for a, _ in dfg} | {b for _, b in dfg}), "arcos": len(dfg)},
     "Alpha": {"transiciones": len([t for t in net_a.transitions if t.label]), "lugares": len(net_a.places), "arcos": len(net_a.arcs)},
     "Heuristic": {"actividades": len(heu.activities), "arcos": sum(len(n.output_connections) for n in heu.nodes.values())},
     "Inductive": {"transiciones_visibles": len([t for t in net.transitions if t.label]), "lugares": len(net.places), "arcos": len(net.arcs)},
 }
-print("Process Tree (Inductive, ruido 0.2):", arbol)
-print("Process Tree (Inductive, ruido 0.0):", arbol0)
+print("Process Tree (Inductive, ruido 0):", arbol)
+print("Process Tree (Inductive, ruido 0.2):", arbol0)
 
 # 3. Conformidad (Conformance) contra el modelo normativo
 net_n, im_n, fm_n = pm4py.read_pnml(NORMATIVO)
@@ -99,7 +103,7 @@ res["ejemplos_desvio"] = ejemplos
 # 4. Desempeño (Performance): servicio, espera y cuello de botella
 pdfg, ini, fin = pm4py.discover_performance_dfg(log)
 pm4py.save_vis_performance_dfg(pdfg, ini, fin, OUT + "performance_dfg.png")
-log = log.sort_values(["case:concept:name", "start_timestamp"])
+log = log.sort_values(["case:concept:name", "start_timestamp", "time:timestamp"], kind="stable")
 log["servicio_min"] = (log["time:timestamp"] - log["start_timestamp"]).dt.total_seconds() / 60
 fin_anterior = log.groupby("case:concept:name")["time:timestamp"].shift()
 log["espera_min"] = (log["start_timestamp"] - fin_anterior).dt.total_seconds().fillna(0).clip(lower=0) / 60
@@ -124,45 +128,29 @@ res["desempeno"] = {"cuello_de_botella": tabla.index[0], "espera_total_cuello_mi
                     "uso_recursos_min": uso.to_dict(), "duracion_total_min": duracion_total,
                     "casos_por_hora": res["casos"] / (duracion_total / 60)}
 
-# 5. Pregunta guía de la ficha D.5: ¿cuánto espera cada vagón a que la zona siguiente libere su token?
-#    ¿Hay relación entre esa espera y la fisura?
-#    - Espera por token = espera antes de Entrar_Z1 (patio R2, fuera del horno), de Cocer (Z2), de Enfriar (Z4)
-#      y de Salir_horno (R1). Las tres últimas ocurren con la carga YA LISTA pero todavía dentro del horno.
-#    - Un daño "durante la espera" es un Reparar_vagon que empieza después de que terminó la fase térmica anterior
-#      (esa actividad cerró con un estado transitorio: la carga estaba lista y esperando un token).
+# 5. Huecos entre actividades y exposición antes del daño.
 espera_token = {a: float(tabla.loc[a, "espera_media"]) for a in ["Entrar_Z1", "Cocer", "Enfriar", "Salir_horno"] if a in tabla.index}
-danos_servicio = danos_espera = 0
-espera_antes_dano = []
-for c, tr in log.groupby("case:concept:name"):
-    tr = tr.sort_values(["start_timestamp", "time:timestamp"])
-    acts = list(tr["concept:name"])
-    if "Reparar_vagon" not in acts:
-        continue
-    i = acts.index("Reparar_vagon")
-    prev = tr.iloc[i - 1]
-    if prev["Markov_State"] in ("Fisurado", "Sobrecocido"):
-        danos_servicio += 1
-    else:
-        danos_espera += 1
-        espera_antes_dano.append(tr.iloc[i]["espera_min"])
-total_danos = danos_servicio + danos_espera
-esperados = res["casos"] * 0.3091  # B(Fisurado) + B(Sobrecocido) desde Precalentando
-from scipy.stats import binomtest
-bt = binomtest(total_danos, res["casos"], 0.3091)
-res_caso = log[log["concept:name"] == "Clasificar_ladrillo"].set_index("case:concept:name")["Markov_State"]
-esp_horno = log[log["concept:name"].isin(["Cocer", "Enfriar", "Salir_horno"])].groupby("case:concept:name")["espera_min"].sum()
-casos_df = pd.DataFrame({"resultado": res_caso, "espera_horno_min": esp_horno}).fillna(0)
+casos_df = esperas_por_caso(df, danos)
 casos_df.to_csv(OUT + "casos_espera_resultado.csv")
+grupos = casos_df.groupby("resultado").agg(
+    casos=("resultado", "size"), espera_previa_min=("espera_previa_min", "mean"),
+    espera_posterior_min=("espera_posterior_min", "mean"), espera_horno_min=("espera_horno_min", "mean")
+).reindex(RESULTADOS)
+grupos["casos"] = grupos["casos"].fillna(0).astype(int)
+grupos["proporcion"] = grupos.casos / len(casos_df)
+grupos.to_csv(OUT + "espera_por_resultado.csv")
+danos_servicio = int((casos_df.origen_dano == "servicio").sum())
+danos_espera = int((casos_df.origen_dano == "espera").sum())
+total_danos = danos_servicio + danos_espera
+esperados = res["casos"] * res["teoria"]["dano"]
 res["pregunta_guia"] = {
-    "espera_media_por_token_min": espera_token,
-    "danos_total": total_danos, "danos_esperados_por_B": esperados, "binomial_p": float(bt.pvalue),
-    "danos_durante_servicio": danos_servicio, "danos_durante_espera": danos_espera,
-    "espera_media_antes_del_dano_min": float(np.mean(espera_antes_dano)) if espera_antes_dano else 0.0,
+    "espera_media_por_token_min": espera_token, "danos_total": total_danos,
+    "danos_esperados_por_B": esperados,
+    "binomial_p": float(binomtest(total_danos, res["casos"], res["teoria"]["dano"]).pvalue),
+    "interpretacion_binomial": "Contraste exploratorio frente a cargas independientes en la cadena aislada; el circuito comparte recursos.", "danos_durante_servicio": danos_servicio,
+    "danos_durante_espera": danos_espera,
+    "por_resultado": grupos.astype(object).where(grupos.notna(), None).to_dict(orient="index"),
 }
-print("Espera media por token (min):", {k: round(v, 2) for k, v in espera_token.items()})
-print(f"Daños (Fisurado o Sobrecocido): {total_danos} de {res['casos']} = {total_danos / res['casos']:.3f} "
-      f"(B dice 0,309 → {esperados:.1f}; prueba binomial p = {bt.pvalue:.4f})")
-print(f"  durante el servicio: {danos_servicio} · durante la espera por token (carga ya lista): {danos_espera}")
 fig, ax = plt.subplots(figsize=(6.4, 3.4))
 ax.bar(["Esperados por B\n(horno sin esperas)"], [esperados], color="#9aa3ad")
 ax.bar(["Observados en el log"], [danos_servicio], color="#e0b21b", label="durante el servicio")

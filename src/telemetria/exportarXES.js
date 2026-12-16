@@ -24,7 +24,10 @@ export function exportarXES(registrador, { soloCerrados = false, nombre = 'KilnM
   for (const c of r.casosExportables(soloCerrados)) {
     out.push('  <trace>');
     out.push('    ' + str('concept:name', c.id));
-    for (const [k, v] of Object.entries(c.atributos)) if (k !== 'concept:name') out.push('    ' + str(k, v));
+    for (const [k, v] of Object.entries(c.atributos)) {
+      if (k === 'instanteDanoSim') out.push('    <date key="instante_dano" value="' + r.marca(v) + '"/>');
+      else if (k !== 'concept:name') out.push('    ' + str(k, v));
+    }
     // eventos ordenados por marca de tiempo: start y complete de cada actividad
     const evs = [];
     for (const e of c.eventos) {

@@ -28,7 +28,7 @@ Abre la dirección que muestra (normalmente http://localhost:5173).
 ```
 npm test
 ```
-Corre las pruebas del núcleo formal, del núcleo estocástico, del registrador y de la lógica del juego con el ejecutor de pruebas de Node. Deben pasar todas (133: 102 de la Fase 1 y 31 de la Fase 2).
+Corre las pruebas del núcleo formal, del núcleo estocástico, del registrador y de la lógica del juego con el ejecutor de pruebas de Node. Deben pasar todas.
 
 ## Construir la versión final
 ```
@@ -42,13 +42,15 @@ python -m venv .venv
 .venv\Scripts\activate          # Windows  (macOS/Linux: source .venv/bin/activate)
 pip install -r analisis/requirements.txt
 python analisis/markov_validacion.py            # P, Chapman-Kolmogorov, π(n), N, t, B → resultados_python.json
-npm run log                                      # log base: 300 casos, 5 vagones → analisis/logs/base.csv/.xes
-npm run log:mejorado                             # log mejorado: 300 casos, 4 vagones
-python analisis/modelo_normativo.py              # Workflow Net normativa → analisis/modelo_normativo.pnml
-python analisis/mineria.py analisis/logs/base.csv base
-python analisis/mineria.py analisis/logs/mejorado.csv mejorado
-python analisis/comparar.py                      # tabla de la mejora
+node scripts/generarLog.js analisis/logs/base_termico 300 --semilla 20260101 --vagones 5
+node scripts/generarLog.js analisis/logs/controlado 300 --semilla 20260101 --vagones 5 --controlado
+python analisis/modelo_normativo.py
+python analisis/mineria.py analisis/logs/base_termico.csv base_termico
+python analisis/mineria.py analisis/logs/controlado.csv controlado
+python analisis/comparar.py base_termico controlado
 ```
+El informe actualizado está en `docs/informe-fase2.md` y en el documento Word de la raíz. Los registros históricos `base` y `mejorado` comparan cinco y cuatro vagones. Para repetir esa comparación usa `python analisis/comparar.py base mejorado`.
+
 Las figuras y métricas quedan en `analisis/salidas/`. Graphviz debe estar instalado (`dot -V`). El log también se genera en el navegador: botón **Generar log** en la pantalla de título.
 
 ## Cómo se juega
@@ -96,3 +98,19 @@ Las figuras y métricas quedan en `analisis/salidas/`. Graphviz debe estar insta
 - `docs/informe-fase2.md`: tablas del informe de la Fase 2 (secciones 5.2, 5.4, 5.9 y 5.10)
 - `docs/arte.md`: guía de estilo
 - `docs/playtest.md`: correcciones del playtest
+
+## Tutorial y ranking global
+
+En el menú, **Cómo jugar** abre cuatro ejercicios de práctica. **Iniciar** solicita un alias público. Al terminar un turno se publica su puntaje y se conserva el máximo por alias, ignorando mayúsculas. Los empates comparten puesto. El ranking es recreativo: usa alias, sin cuentas ni verificación de identidad.
+
+### Publicar en Netlify
+Desde la carpeta que contiene este README, con Node 22.12+ o 24:
+```sh
+npm ci
+npm run build
+npx netlify-cli deploy --build --prod
+```
+Inicia sesión y vincula tu sitio cuando lo solicite el CLI. También puedes conectar el repositorio al sitio: configura como directorio base la carpeta con `netlify.toml`. La configuración publica `dist` y despliega la función `ranking` con almacenamiento Netlify Blobs. Usar únicamente el ZIP estático de dist deja el ranking sin servidor. Los datos globales pertenecen al sitio de Netlify.
+
+### Probar en tu red
+Ejecuta `npm ci` y `npm run dev -- --host 0.0.0.0`. Abre en ambos dispositivos la dirección de red que imprime Vite. El servidor guarda el ranking de prueba en `.ranking-local.json`; las pruebas locales y el sitio publicado tienen clasificaciones independientes. Phaser se carga por Internet. Si falla la publicación del puntaje, recupera la conexión y toca **Sin publicar · toca para reintentar** antes de abandonar los resultados.

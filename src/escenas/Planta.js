@@ -1,3 +1,4 @@
+import { mostrarControlPantalla } from '../entrada/pantallaCompleta.js';
 // Escena de la planta: planta isométrica con máquinas, horno de 4 zonas y vagones sobre el circuito.
 // REGLA: update solo avanza el reloj de la simulación y dibuja. Esta escena nunca cambia estados ni recursos:
 // los lee de la Simulación y le envía solicitudes.
@@ -106,6 +107,7 @@ export class Planta extends Phaser.Scene {
 
     // Acciones comunes de entrada
     this.gestor.on('pausa', () => this.reloj.alternarPausa());
+    this.events.once('shutdown', () => mostrarControlPantalla(null));
     this.gestor.on('velocidad', (v) => { if (VELOCIDADES.includes(v)) { this.reloj.setVelocidad(v); this.crearTimerK(); } });
     this.input.mouse.disableContextMenu(); // el clic derecho abre el HUD
     this.gestor.on('seleccionar', (id, alterno) => (alterno ? this.abrirHUD(id) : this.clicRapido(id)));
@@ -721,6 +723,8 @@ export class Planta extends Phaser.Scene {
   update(tiempo, delta) {
     // La única lógica de simulación: avanzar el reloj.
     this.sim.avanzar((delta / 1000) * this.reloj.velocidad);
+    const pausaManual = this.reloj.pausado && !this.sim.terminado && !this.sim.bloqueada && !this.scene.isActive('Inspector');
+    mostrarControlPantalla(pausaManual ? 'pausa' : null);
     this.vigilarFps();
     this.animarMaquinas();
     this.pintarPistas();

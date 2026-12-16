@@ -192,7 +192,8 @@ Casos cerrados, tiempo medio de ciclo, pasos en horno frente a t, resultados obs
 ## 14.8 Política automática y escenarios del análisis
 - **Política automática del GDD** (modo rápido): ejecuta la acción de la zona en cuanto puede, avanza cuando la carga está lista y el token está libre, repara en 6 s con PCE, supervisor activo y nunca agrega el sexto vagón.
 - **Escenario base:** 5 vagones, enfriamiento normal, semilla 20260101.
-- **Mejora validada con el log** ⚠: **4 vagones en el circuito**. Con dos posiciones libres, las cargas listas esperan menos dentro del horno (opción "Vagones en el circuito" en el título).
+- **Escenario térmico controlado:** 5 vagones, semilla 20260101 y enfriamiento controlado. Comparar 300 cargas cerradas por escenario.
+- **Experimento histórico de capacidad**: **4 vagones en el circuito**. Con dos posiciones libres, las cargas listas esperan menos dentro del horno (opción "Vagones en el circuito" en el título).
 
 ## 14.9 Criterios de aceptación de la Fase 2
 | N.º | Criterio | Cómo se comprueba |

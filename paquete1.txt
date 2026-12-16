@@ -1,0 +1,672 @@
+﻿=== C:\Users\Andres\Documents\kilnmaster\docs\log.md ===
+# Event Log de KilnMaster (Fase 2)
+
+## 1. Caso
+**Case_ID = una carga de un vagÃ³n en una vuelta del circuito**, con formato `VAG-0001`, `VAG-0002`â€¦ en orden de apertura.
+- **Empieza** cuando el vagÃ³n llega a R2 (patio de carga) y el operario empieza `Cargar_vagon`.
+- **Termina** con `Descargar` en R1. Un caso es **completo** si empieza en `Cargar_vagon` y termina en `Descargar`.
+- Los casos abiertos al cerrar la partida (fin de turno o reintento tras un deadlock) quedan **incompletos**. "Solo casos cerrados" los excluye de la exportaciÃ³n.
+- Los 5 vagones iniciales no abren caso hasta su primera llegada a R2, para no inventar una carga que no se registrÃ³.
+
+## 2. Actividades en orden normativo
+| N.Âº | Activity | DÃ³nde | Inicio | Fin | Resource_ID | Origen en el nÃºcleo |
+|---|---|---|---|---|---|---|
+| 1 | Cargar_vagon | R2 | Llegada a R2 (`t_avanzar_R1`) | +2 s (`TIEMPO_CARGA`) | Operario | Red de Petri + reloj |
+| 2 | Entrar_Z1 | R2 â†’ Z1 | `t_avanzar_R2` | instantÃ¡nea | Vagon_n | Red de Petri |
+| 3 | Precalentar | Z1 | Evento P (Î´: Crudo â†’ Precalentado) | La cadena sale de Precalentando | Zona_1 | AutÃ³mata + cadena |
+| 4 | Cocer | Z2 o Z3 | Primer C (Î´: Precalentado â†’ Cocido) | La cadena sale de Cociendo | Zona_2 o Zona_3 | AutÃ³mata + cadena |
+| 5 | Enfriar | Z4 | Evento E (Î´: Cocido â†’ Enfriado) | La cadena sale de Enfriando | Zona_4 | AutÃ³mata + cadena |
+| 6 | Salir_horno | Z4 â†’ R1 | `t_avanzar_Z4` | instantÃ¡nea | Vagon_n | Red de Petri |
+| 7 | Clasificar_ladrillo | R1 | Llegada a R1 | +2 s (`TIEMPO_CLASIFICAR`) | Operario | Reloj; registra el estado absorbente |
+| 8 | Descargar | R1 | Evento D (Î´: Enfriado â†’ Crudo) | instantÃ¡nea | Operario | AutÃ³mata |
+
+**Actividad de desvÃ­o (fuera del modelo normativo):** `Reparar_vagon` (Operario). Empieza cuando el autÃ³mata entra en Quebrado (por F/S de la cadena o por un error del jugador) y termina con la reparaciÃ³n por la consola (palabra de L).
+
+La espera de un caso es el tiempo entre el fin de una actividad y el inicio de la siguiente. La espera antes de `Entrar_Z1`, `Cocer`, `Enfriar` y `Salir_horno` es **la espera por el token Libre_X de la zona siguiente**.
+
+## 3. Recursos
+Zona_1, Zona_2, Zona_3, Zona_4 (zonas del horno), Vagon_1 a Vagon_5 (o Vagon_6 si se agrega), Operario.
+
+## 4. Columnas y formatos
+- **CSV** (`exportarCSV.js`): UTF-8 con BOM, separador coma, una fila por actividad:
+  `Case_ID,Activity,Timestamp_Inicio,Timestamp_Fin,Resource_ID,Markov_State,Lifecycle`
+  - `Markov_State`: estado de la cadena al terminar la actividad. En `Clasificar_ladrillo` y `Descargar` es el resultado: Conforme, Fisurado o Sobrecocido.
+  - `Lifecycle`: `complete`, o `start` si la actividad seguÃ­a abierta al exportar.
+- **XES** (`exportarXES.js`, IEEE 1849-2016): extensiones Concept, Time, Organizational y Lifecycle. Hay una `<trace>` por caso, con concept:name = Case_ID y atributos vagon, semilla, franja, enfriamiento, resultado y completo. Cada actividad genera dos `<event>`, `start` y `complete`, con concept:name, time:timestamp, org:resource, lifecycle:transition y markov:state.
+- **Marcas de tiempo:** `FECHA_BASE_LOG` (2026-01-01T06:00:00Z) + tiempo de simulaciÃ³n Ã— `ESCALA_TIEMPO` (6), en ISO 8601 con milisegundos. Nunca se usa la hora del computador. Un paso k (5 s de juego) equivale a 30 s en el log.
+- **Archivo:** `kilnmaster_semilla<S>_<sufijo>_<fecha>.csv|xes`. La fecha solo aparece en el nombre.
+
+## 5. Modelo normativo
+Workflow Net secuencial con lugar inicial `i`, lugar final `o` y una transiciÃ³n por actividad, con el nombre exacto del log (`analisis/modelo_normativo.pnml`, generado con `analisis/modelo_normativo.py`; se abre en PIPE2, WoPeD o ProM):
+
+`i â†’ Cargar_vagon â†’ Entrar_Z1 â†’ Precalentar â†’ Cocer â†’ Enfriar â†’ Salir_horno â†’ Clasificar_ladrillo â†’ Descargar â†’ o`
+
+Sale de la red de Petri de la Fase 1: es el recorrido R2 â†’ Z1 â†’ Z2 â†’ Z3 â†’ Z4 â†’ R1 de un solo token Vagon.
+
+## 6. GeneraciÃ³n
+- **En la partida:** el registrador escucha los eventos del nÃºcleo (`casoAbierto`, `actividad`, `casoCerrado` de `Simulacion`), no los de las escenas. La tecla E abre el menÃº de exportaciÃ³n, L muestra los Ãºltimos 10 eventos y el contador estÃ¡ abajo a la derecha.
+- **Modo rÃ¡pido:** el botÃ³n "Generar log" del tÃ­tulo o `node scripts/generarLog.js analisis/logs/base 300` (`npm run log`). Corre solo el nÃºcleo con la polÃ­tica automÃ¡tica del GDD: hace la acciÃ³n que toca, avanza en cuanto puede y repara en 6 s con la palabra PCE. Sigue hasta 300 casos cerrados. Con la misma semilla, el log sale idÃ©ntico (lo comprueba `test/registrador.test.js`).
+=== C:\Users\Andres\Documents\kilnmaster\docs\informe-fase2.md ===
+# Informe de la Fase 2: tablas de la guÃ­a (KilnMaster, proyecto 5)
+
+> Los nÃºmeros salen de `analisis/resultados_python.json`, `analisis/salidas/*_metricas.json`, `analisis/salidas/comparacion_mejora.md` y de las pruebas (`npm test`). Las celdas marcadas **[EQUIPO]** se llenan con pruebas manuales: celular, fps en su equipo, playtest con otro equipo, ProM o Disco y aula virtual.
+
+## Equipo
+| Equipo (nombres y cÃ³digos) | Proyecto (N.Âº y nombre) | Fecha de sustentaciÃ³n |
+|---|---|---|
+| Andres Garcia Â· Sebastian Perez Â· Anderson Coronado (grupo BR) [EQUIPO: cÃ³digos] | 5 Â· KilnMaster, horno ladrillero | [EQUIPO] |
+
+## 5.2 e) Registro del modelo validado
+| Cadena | Estados | Paso k (tiempo de juego) | Ï€^(0) | Â¿ErgÃ³dica o absorbente? | Clases y periodo | Archivo |
+|---|---|---|---|---|---|---|
+| Estado tÃ©rmico del vagÃ³n | Precalentando, Cociendo, Enfriando, Conforme, Fisurado, Sobrecocido | 1 paso = 30 s de horno = 5 s de simulaciÃ³n | (1, 0, 0, 0, 0, 0) | Absorbente (3 absorbentes) | 6 clases: 3 transitorias {Prec}, {Coc}, {Enf} y 3 cerradas {Conf}, {Fis}, {Sob}; todas de periodo 1 | `analisis/markov_validacion.py`, `src/sed/modelos/markov/estado_termico.json` |
+
+| Resultado | Valor en Python | InterpretaciÃ³n en el juego |
+|---|---|---|
+| Ï€^(5) desde Ï€^(0) | (0,0024; 0,0180; 0,0642; 0,6173; 0,2288; 0,0692) | Tras 5 pasos (150 s de horno), el 61,7 % de las cargas ya saliÃ³ conforme y el 29,8 % se daÃ±Ã³ |
+| t (pasos hasta la absorciÃ³n) | t = (3,569; 2,417; 1,250) | Una carga nueva pasa en promedio 3,57 pasos = 107 s en el horno si no espera tokens |
+| Matriz B | B(Prec) = (0,6909; 0,2383; 0,0709) | De cada 100 cargas, 69 salen conformes y 31 quiebran el vagÃ³n (24 por fisura y 7 por sobrecocciÃ³n) |
+| Frecuencias empÃ­ricas (10 000 vagones simulados) | AbsorciÃ³n (0,6850; 0,2411; 0,0739); 3,5795 pasos medios | Coinciden con B y con t |
+| Diferencia mÃ¡xima entre frecuencias y B | 0,0059 (< 0,02) | El muestreo por transformada inversa respeta P (Ï‡Â² = 8,84, gl = 7, p = 0,264) |
+
+| Elemento del log | DefiniciÃ³n en el proyecto |
+|---|---|
+| Case_ID | Una carga de un vagÃ³n en una vuelta del circuito (`VAG-0001`): de `Cargar_vagon` en R2 a `Descargar` en R1 |
+| Actividades (en orden normativo) | Cargar_vagon â†’ Entrar_Z1 â†’ Precalentar â†’ Cocer â†’ Enfriar â†’ Salir_horno â†’ Clasificar_ladrillo â†’ Descargar (desvÃ­o: Reparar_vagon) |
+| Resource_ID | Zona_1 a Zona_4, Vagon_1 a Vagon_5, Operario |
+| Markov_State que se registra | Estado de la cadena al terminar cada actividad; en Clasificar_ladrillo y Descargar, el estado absorbente (Conforme, Fisurado o Sobrecocido) |
+| Modelo normativo | Workflow Net secuencial `analisis/modelo_normativo.pnml` (8 transiciones, 9 lugares), derivada del recorrido de un token Vagon en la red de la Fase 1 |
+
+**Dimensionamiento (5.2 c.3):** con B, cada carga quiebra el vagÃ³n con probabilidad 0,309. Con unas 20 cargas por turno se esperan 6,2 reparaciones, asÃ­ que conviene un vagÃ³n de reserva en el patio (el lugar Vagon_nuevo tiene k = 1). Con t = 3,57 pasos, una carga ocupa el horno unos 107 s sin esperas.
+
+## 5.4 Recursos de arte
+La tabla de recursos estÃ¡ en `docs/arte.md`, secciÃ³n 9.5. Las capturas de la hoja de arte estÃ¡n en `docs/capturas-fase2/hoja-arte-*.png`.
+
+## 5.9 MinerÃ­a de procesos (log base: 300 casos, 2373 actividades, 4746 eventos XES)
+### c) Descubrimiento
+| Algoritmo | Herramienta | N.Âº de actividades y de arcos | Â¿Aparece el retrabajo o el desvÃ­o esperado? | ObservaciÃ³n |
+|---|---|---|---|---|
+| DFG | PM4Py | 9 actividades, 11 arcos | SÃ­: Precalentar â†’ Reparar (47), Cocer â†’ Reparar (47), Enfriar â†’ Reparar (20) | Las frecuencias coinciden con las 4 variantes del log |
+| Alpha Miner | PM4Py | 9 transiciones, 12 lugares, 23 arcos | SÃ­, pero mal modelado | Pone a Precalentar con dos lugares de salida en paralelo (AND) en vez de una elecciÃ³n (XOR): la red no es sÃ³lida |
+| Heuristic Miner (Causal Net) | PM4Py | 9 actividades, 11 relaciones | SÃ­, con su frecuencia | Muestra que 114 de 300 casos pasan por Reparar_vagon |
+| Inductive Miner (Process Tree y BPMN) | PM4Py | 9 transiciones visibles, 10 lugares, 20 arcos (ruido 0,2) | SÃ­ | Ruido 0,2: `â†’(Cargar, Entrar_Z1, Precalentar, Cocer, Enfriar, Ã—(Ï„, Reparar), Salir, Clasificar, Descargar)`. Ruido 0: `Precalentar, Ã—(Ï„, â†’(Cocer, Ã—(Ï„, Enfriar))), Ã—(Ï„, Reparar)`, que es exactamente el corte por la absorciÃ³n |
+| ProM o Disco | [EQUIPO] | [EQUIPO] | [EQUIPO] | Repetir con *Mine with Inductive Visual Miner* o con el mapa de Disco |
+
+Figuras: `analisis/salidas/base_dfg.png`, `base_alpha.png`, `base_heuristic_causal_net.png`, `base_process_tree.png`, `base_process_tree_sin_ruido.png`, `base_bpmn.png`.
+
+### d) Conformidad contra el modelo normativo
+| MÃ©trica | Valor | InterpretaciÃ³n |
+|---|---|---|
+| Fitness por replay de tokens | 0,963 (68,7 % de las trazas ajustan) | El modelo explica casi todo el log; solo fallan los casos con daÃ±o |
+| Fitness por alineamientos | 0,947 | DesviaciÃ³n mÃ­nima pequeÃ±a: 1 a 3 movimientos por traza daÃ±ada |
+| PrecisiÃ³n | 0,957 | El modelo secuencial casi no permite comportamiento que no estÃ¡ en el log |
+| Casos con desvÃ­o (n y %) | 114 de 300 (38,0 %) | Todos son cargas Fisuradas o Sobrecocidas |
+| DesvÃ­o mÃ¡s frecuente y su causa | Movimiento en el log `Reparar_vagon` (114) y movimientos en el modelo `Enfriar` (94) y `Cocer` (47) | Estado de Markov absorbente: Fisurado o Sobrecocido disparan F/S, el autÃ³mata pasa a Quebrado, se repara y la carga ya no se cuece ni se enfrÃ­a. **No es un error del simulador**: el modelo formal lo permite por Î´ |
+
+Tres casos con desvÃ­o revisados: VAG-0001 (Precalentar â†’ Reparar_vagon, Fisurado), VAG-0004 (Cocer â†’ Reparar_vagon, Fisurado) y VAG-0003 (Enfriar â†’ Reparar_vagon, Fisurado).
+
+### e) DesempeÃ±o y mejora
+- **Cuello de botella:** `Entrar_Z1`, con 188,2 min de espera total y 0,63 min por caso. Las cargas esperan en el patio R2 a que Z1 libere su token: con 5 vagones en 6 posiciones solo hay un hueco.
+- **Recurso mÃ¡s cargado:** Zona_1, con 211,1 min de servicio.
+- **Tiempo de ciclo medio:** 3,7 min de planta (mÃ¡ximo 5,9).
+- **Pregunta guÃ­a.** Espera media por token: Entrar_Z1 0,63 min, Cocer 0,06, Enfriar 0,43 y Salir_horno 0,47. **SÃ­ hay relaciÃ³n entre espera y daÃ±o:** el log tiene 114 cargas daÃ±adas (38,0 %) contra 92,7 que predice B (30,9 %), con prueba binomial p = 0,009. De ellas, 90 ocurrieron durante el servicio (â‰ˆ B) y **24 con la carga ya lista, esperando el token dentro del horno**. Figura: `analisis/salidas/base_espera_vs_dano.png`.
+- **RelaciÃ³n con la cadena:** cada paso de espera vuelve a exponer la carga a su fila de P. Detenido cociendo, el riesgo es 0,10 por paso (1 âˆ’ 0,9Â³ = 27 % en 3 pasos), por encima del 20,7 % de una carga que no espera.
+- **Mejora propuesta:** retirar un vagÃ³n (4 en el circuito, 2 posiciones libres) para que las cargas listas no esperen dentro del horno. Se implementÃ³ como opciÃ³n del juego ("Vagones en el circuito: 4") y como `--vagones 4` en el modo rÃ¡pido, con la misma semilla.
+
+| Indicador | Log base (5 vagones) | Log mejorado (4 vagones) | Cambio (%) |
+|---|---|---|---|
+| Tiempo de ciclo medio (min) | 3,72 | 3,00 | âˆ’19,4 |
+| Espera total en el cuello de botella (Entrar_Z1, min) | 188,2 | 122,1 | âˆ’35,1 |
+| Casos cerrados en el turno (18 min de planta) | 16 | 18 | +12,5 |
+| Fitness contra el modelo normativo (alineamientos) | 0,947 | 0,955 | +0,9 |
+| Uso del recurso mÃ¡s cargado (Zona_1, min) | 211,1 | 192,3 | âˆ’8,9 |
+| Cargas daÃ±adas (Fisurado + Sobrecocido) | 114 | 100 | âˆ’12,3 |
+| DaÃ±os durante la espera por token | 24 | 8 | âˆ’66,7 |
+
+Con 4 vagones, la proporciÃ³n de daÃ±o (33,3 %) ya no difiere de B (p = 0,38) y la producciÃ³n por hora sube 5,9 %: un vagÃ³n menos produce mÃ¡s.
+
+## 5.10 Pruebas y ajuste
+### a) Criterios del GDD
+| Criterio de aceptaciÃ³n | CÃ³mo se prueba | Â¿Cumple? | ObservaciÃ³n |
+|---|---|---|---|
+| La Fase 1 sigue funcionando: autÃ³matas, red de Petri, radar y npm test | `npm test` | SÃ­ | 102 pruebas de la Fase 1 + 31 de la Fase 2 = 133/133 |
+| Cada entidad cambia de estado de Markov en cada paso k y se ve en el mapa | Observar 20 pasos a Ã—1 | SÃ­ | Insignia con tween de 300 ms y etiqueta flotante (`docs/capturas-fase2/`) |
+| Los estados de Markov disparan los eventos no controlables de la Fase 1 por Î´ | Historial del HUD / `test/fase2.test.js` | SÃ­ | fisurar y sobrecocer, de Precalentado, Cocido o Enfriado a Quebrado |
+| El panel muestra P, Ï€^(n), Ï€ o t iguales a Python | Comparar con resultados_python.json | SÃ­ | `test/markov.test.js` con tolerancia 1e-6 |
+| La P estimada pasa la prueba chi-cuadrado | PestaÃ±a Datos tras 1000 pasos | SÃ­ | Ï‡Â² = 5,81, gl = 7, p = 0,563 |
+| La misma semilla produce la misma partida y el mismo log | Generar dos logs y compararlos | SÃ­ | `test/registrador.test.js` |
+| El CSV y el XES se descargan y cargan en PM4Py, ProM o Disco | Exportar y abrir | SÃ­ en PM4Py; [EQUIPO] en ProM/Disco | `pm4py.read_xes` carga 300 trazas y 4746 eventos |
+| El log tiene al menos 200 casos completos y 1000 eventos | Contar en PM4Py | SÃ­ | 300 casos, 2373 actividades, 4746 eventos |
+| HUD completo en las zonas del GDD y 4 logros nuevos con aviso | SecciÃ³n 14.4 del GDD | SÃ­ | El logro "Me anticipÃ©" aparece con aviso animado (captura) |
+
+### b) ValidaciÃ³n estadÃ­stica (1000 pasos k, semilla 20260101, 2603 transiciones, 593 cargas)
+La cadena es absorbente: se compara con t y B, no con Ï€.
+
+| Estado | TeÃ³rico | Observado en el juego | Diferencia | Â¿Dentro de 0,02? |
+|---|---|---|---|---|
+| p(Prec â†’ Prec), p(Prec â†’ Coc), p(Prec â†’ Fis) | 0,30 Â· 0,62 Â· 0,08 | 0,303 Â· 0,606 Â· 0,091 | â‰¤ 0,014 | SÃ­ |
+| p(Coc â†’ Coc), p(Coc â†’ Enf), p(Coc â†’ Fis), p(Coc â†’ Sob) | 0,25 Â· 0,65 Â· 0,04 Â· 0,06 | 0,260 Â· 0,653 Â· 0,030 Â· 0,057 | â‰¤ 0,010 | SÃ­ |
+| p(Enf â†’ Enf), p(Enf â†’ Conf), p(Enf â†’ Fis) | 0,20 Â· 0,72 Â· 0,08 | 0,190 Â· 0,738 Â· 0,072 | â‰¤ 0,018 | SÃ­ |
+| Pasos en horno sin contar la espera por token | t = 3,569 | 3,501 | 0,068 pasos | SÃ­ (1,9 %) |
+| Pasos en horno con la espera | t = 3,569 | 4,373 | +0,80 pasos | No: es la espera por token (retenciÃ³n), explicada en `docs/modelo/markov.md` Â§7 |
+| AbsorciÃ³n Conforme / Fisurado / Sobrecocido | 0,691 / 0,238 / 0,071 | 0,629 / 0,268 / 0,103 | hasta 0,062 | No: los daÃ±os durante la espera los suben; con 4 vagones la diferencia baja |
+
+| Prueba chi-cuadrado | Valor |
+|---|---|
+| Transiciones observadas | 2603 |
+| EstadÃ­stico Ï‡Â² y grados de libertad | 5,805 con 7 gl |
+| Valor p | 0,563 |
+| ConclusiÃ³n (Î± = 0,05) | No se rechaza H0: las transiciones del juego son compatibles con P |
+
+### c) Fidelidad del log
+| Case_ID | Traza en el log | Lo que hizo el modelo (historial del autÃ³mata y de la red) | Â¿Coincide? |
+|---|---|---|---|
+| VAG-0002 (Vagon_4, Conforme) | Cargar â†’ Entrar_Z1 â†’ Precalentar â†’ Cocer â†’ Enfriar â†’ Salir_horno â†’ Clasificar â†’ Descargar | precalentar, cocer, enfriar, descargar; t_avanzar_R2 â€¦ t_avanzar_Z4 | SÃ­ |
+| VAG-0001 (Vagon_5, Fisurado) | Cargar â†’ Entrar_Z1 â†’ Precalentar â†’ Reparar_vagon â†’ Salir_horno â†’ Clasificar â†’ Descargar | precalentar, **fisurar**, limpiar_vagon, precalentar, cocer, enfriar (palabra PCE), descargar | SÃ­ |
+| VAG-0004 (Vagon_2, Fisurado) | Cargar â†’ Entrar_Z1 â†’ Precalentar â†’ Cocer â†’ Reparar_vagon â†’ Salir_horno â†’ Clasificar â†’ Descargar | precalentar, cocer, **fisurar**, limpiar_vagon, P, C, E, descargar | SÃ­ |
+
+Los eventos P, C y E de la palabra de reparaciÃ³n no abren actividades: no son una carga nueva.
+
+### d) Controles alternos
+| AcciÃ³n | Mouse y teclado | TÃ¡ctil | Â¿Funciona? |
+|---|---|---|---|
+| Abrir el panel de Markov | M o botÃ³n del HUD | BotÃ³n "M Markov" | SÃ­ con mouse y teclado (Chrome headless); tÃ¡ctil [EQUIPO] |
+| Cambiar de pestaÃ±a y mover n | Clic y deslizador | Tocar y arrastrar | SÃ­ con mouse; tÃ¡ctil [EQUIPO] |
+| Ver los Ãºltimos eventos | L | BotÃ³n "L Log" | SÃ­; tÃ¡ctil [EQUIPO] |
+| Exportar el log | E | BotÃ³n "E Export" | SÃ­ (descarga probada); tÃ¡ctil [EQUIPO] |
+| Velocidad de simulaciÃ³n | 1, 2, 4, 8 | Botones Ã—1 a Ã—8 | SÃ­; tÃ¡ctil [EQUIPO] |
+
+### e) Rendimiento
+| Momento | fps sin panel | fps con panel abierto | Equipo y navegador |
+|---|---|---|---|
+| Inicio del turno | [EQUIPO] | [EQUIPO] | [EQUIPO] |
+| Velocidad Ã—8 con 300 casos en el log | [EQUIPO] | [EQUIPO] | [EQUIPO] |
+| ExportaciÃ³n del log | [EQUIPO] | [EQUIPO] | [EQUIPO] |
+
+Medidas de rendimiento ya aplicadas: P^n por cuadrados sucesivos y solo al cambiar n o el estado; el panel se redibuja cada 0,5 s; el filtro de brillo se apaga solo si bajan los fps (Fase 1). En Chrome headless con render por software se midieron unos 15 fps, que no sirven como referencia: medir con F1 en el equipo del grupo.
+
+### f) Playtest con otro equipo
+| ObservaciÃ³n del otro equipo | Cambio realizado | SecciÃ³n a la que se regresÃ³ |
+|---|---|---|
+| [EQUIPO] | | |
+
+## 5.11 Despliegue
+| Dato | Valor |
+|---|---|
+| Nombre del archivo ZIP | GrupoBR_KilnMaster_Fase2.zip [EQUIPO: confirmar N.Âº de grupo] |
+| TamaÃ±o del archivo ZIP (MB) | â‰ˆ 0,05 MB (`dist/`: index.html + un JS de 134 kB) |
+| Enlace de previsualizaciÃ³n del aula virtual | [EQUIPO] |
+| Resultado de npm test | 133 / 133 |
+| Â¿El log se descarga desde la previsualizaciÃ³n? | [EQUIPO] (en `npm run preview` sÃ­: Blob sin servidor) |
+
+## 5.14 b) Postmortem (borrador para que el equipo lo complete)
+1. **QuÃ© funcionÃ³:** validar primero en Python dio una referencia exacta (Ï€(2), Ï€(4), t y B de la ficha) contra la que se probÃ³ el nÃºcleo JavaScript. El registrador escucha al nÃºcleo, no a las escenas, asÃ­ que el log es fiel por construcciÃ³n.
+2. **Diferencias entre Python y el juego:** con la cadena pura no hubo ninguna (â‰¤ 1e-6). En la partida, la proporciÃ³n de cargas daÃ±adas superÃ³ a B (38 % contra 31 %). La causa es la regla de un vagÃ³n por zona: una carga lista que espera el token sigue expuesta. Se dejÃ³ como mecÃ¡nica, porque es justo la pregunta guÃ­a, y la estimaciÃ³n de P cuenta cada muestra de la fila para que chi-cuadrado siga siendo vÃ¡lido.
+3. **QuÃ© mostrÃ³ el log que no se veÃ­a jugando:** el cuello de botella estÃ¡ en el patio (Entrar_Z1), no dentro del horno, y retirar un vagÃ³n mejora tanto el tiempo de ciclo como la calidad.
+4. **Prompts:** ver `PROMPTS.md`, Fase 2. El agente decidiÃ³ por su cuenta, y se documentÃ³ con âš : la regla de retenciÃ³n, la tecla S para el supervisor, la actividad Reparar_vagon, ESCALA_TIEMPO = 6, el umbral 0,25 y la polÃ­tica automÃ¡tica.
+5. **Â¿La mejora funcionÃ³?** SÃ­: âˆ’19 % de tiempo de ciclo, âˆ’35 % de espera en el cuello de botella y âˆ’12 % de cargas daÃ±adas. [EQUIPO: quÃ© cambiarÃ­an con una semana mÃ¡s]
+=== C:\Users\Andres\Documents\kilnmaster\scripts\generarLog.js ===
+// Genera un Event Log con el modo rÃ¡pido desde la terminal (mismo nÃºcleo que el botÃ³n "Generar log" del tÃ­tulo).
+// Uso: node scripts/generarLog.js <salida-sin-extension> [casos] [--controlado] [--semilla N] [--vagones 3|4|5]
+//   node scripts/generarLog.js analisis/logs/base 300
+//   node scripts/generarLog.js analisis/logs/mejorado 300 --controlado
+import { writeFileSync, mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { generarLog } from '../src/juego/generadorLog.js';
+import { exportarCSV } from '../src/telemetria/exportarCSV.js';
+import { exportarXES } from '../src/telemetria/exportarXES.js';
+
+const args = process.argv.slice(2);
+const salida = args[0] || 'analisis/logs/partida';
+const casos = Number(args[1]) || 300;
+const controlado = args.includes('--controlado');
+const iS = args.indexOf('--semilla');
+const opciones = { casos, enfriamientoControlado: controlado };
+if (iS >= 0) opciones.semillaMarkov = Number(args[iS + 1]);
+const iV = args.indexOf('--vagones');
+if (iV >= 0) opciones.vagones = Number(args[iV + 1]);
+const t0 = Date.now();
+const g = generarLog(opciones);
+mkdirSync(dirname(salida), { recursive: true });
+writeFileSync(`${salida}.csv`, exportarCSV(g.registrador.filas({ soloCerrados: true })));
+writeFileSync(`${salida}.xes`, exportarXES(g.registrador, { soloCerrados: true }));
+const r = g.sim.resumenFase2();
+console.log(`${salida}: ${g.sim.casosCerrados} casos cerrados, ${g.registrador.filas({ soloCerrados: true }).length} actividades, ` +
+  `${g.sim.reloj.ahora.toFixed(0)} s de simulaciÃ³n, k = ${g.sim.k}, ${Date.now() - t0} ms`);
+console.log('Resultados:', r.resultados, 'Â· ciclo medio', r.cicloMedio.toFixed(1), 's Â· pasos medios', r.pasosMedios.toFixed(2), '(Ãºtiles', r.pasosUtilesMedios.toFixed(2), ', t =', r.t.toFixed(2), ')');
+console.log('Chi-cuadrado:', r.chi.chi2.toFixed(2), 'gl', r.chi.gl, 'p', r.chi.valorP.toFixed(3), 'Â·', r.chi.conclusion);
+console.log('Espera por zona (s):', Object.fromEntries(Object.entries(r.esperaZona).map(([k, v]) => [k, +v.toFixed(1)])));
+=== C:\Users\Andres\Documents\kilnmaster\src\juego\generadorLog.js ===
+// Modo rÃ¡pido "Generar log" (guÃ­a 5.7.6): corre SOLO el nÃºcleo (sin dibujar) con la polÃ­tica automÃ¡tica del GDD
+// hasta tener N casos cerrados y devuelve el registrador. Lo usan la escena GenerarLog (navegador, con barra de
+// progreso) y scripts/generarLog.js (Node). Misma semilla â†’ mismo log.
+import { Simulacion } from './Simulacion.js';
+import { Registrador } from '../telemetria/registrador.js';
+import { SEMILLA, SEMILLA_MARKOV, CASOS_LOG } from '../config.js';
+
+const DT = 0.5; // s de simulaciÃ³n por iteraciÃ³n (la polÃ­tica decide despuÃ©s de cada avance)
+
+export function crearGenerador({ casos = CASOS_LOG, semilla = SEMILLA, semillaMarkov = SEMILLA_MARKOV, enfriamientoControlado = false, turno = 1, vagones = 5 } = {}) {
+  const sim = new Simulacion({ semilla, semillaMarkov, turno, fase2: true, zonas: true, sinTurno: true, autoReparar: true, enfriamientoControlado, vagones });
+  const registrador = new Registrador().conectar(sim);
+  sim.iniciar();
+  const limite = casos * 400; // s de simulaciÃ³n como tope de seguridad
+  return {
+    sim, registrador, casos,
+    get cerrados() { return sim.casosCerrados; },
+    get terminado() { return sim.casosCerrados >= casos || sim.reloj.ahora > limite || !!sim.bloqueada; },
+    // Avanza hasta `iteraciones` pasos de DT; devuelve la fracciÃ³n completada (0..1).
+    avanzar(iteraciones = 2000) {
+      for (let i = 0; i < iteraciones && !this.terminado; i++) {
+        sim.politicaAutomatica();
+        sim.avanzar(DT);
+      }
+      return Math.min(1, sim.casosCerrados / casos);
+    },
+  };
+}
+
+// VersiÃ³n sÃ­ncrona para Node y las pruebas.
+export function generarLog(opciones = {}) {
+  const g = crearGenerador(opciones);
+  while (!g.terminado) g.avanzar();
+  return g;
+}
+=== C:\Users\Andres\Documents\kilnmaster\src\telemetria\descarga.js ===
+// Descarga en el navegador (la Ãºnica funciÃ³n de telemetrÃ­a que usa el DOM): Blob + enlace temporal.
+// No hay servidor: funciona igual en `npm run dev`, en `npm run preview` y en la previsualizaciÃ³n del aula virtual.
+import { PROYECTO } from '../config.js';
+
+export function nombreArchivo(semilla, extension, sufijo = '') {
+  const fecha = new Date().toISOString().slice(0, 10); // solo para el nombre del archivo; el log usa el reloj de simulaciÃ³n
+  return `${PROYECTO}_semilla${semilla}${sufijo}_${fecha}.${extension}`;
+}
+
+export function descargar(nombre, contenido, tipo = 'text/plain;charset=utf-8') {
+  const blob = new Blob([contenido], { type: tipo });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = nombre; a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 500);
+}
+=== C:\Users\Andres\Documents\kilnmaster\src\telemetria\exportarCSV.js ===
+// ExportaciÃ³n del Event Log a CSV: separador coma, UTF-8 con BOM (para Excel), encabezado fijo y una fila por actividad.
+import { COLUMNAS } from './registrador.js';
+
+const celda = (v) => {
+  const s = v === null || v === undefined ? '' : String(v);
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+// filas: arreglo de objetos con las columnas de COLUMNAS. bom = true agrega U+FEFF al inicio.
+export function exportarCSV(filas, { bom = true } = {}) {
+  const lineas = [COLUMNAS.join(',')];
+  for (const f of filas) lineas.push(COLUMNAS.map((c) => celda(f[c])).join(','));
+  return (bom ? 'ï»¿' : '') + lineas.join('\r\n') + '\r\n';
+}
+=== C:\Users\Andres\Documents\kilnmaster\src\telemetria\exportarXES.js ===
+// ExportaciÃ³n del Event Log a XES (IEEE 1849-2016): log â†’ trazas â†’ eventos, con las extensiones Concept, Time,
+// Organizational y Lifecycle. Una <trace> por caso (concept:name = Case_ID) y, por cada actividad, un evento
+// "start" y otro "complete" con concept:name, time:timestamp, org:resource, lifecycle:transition y markov:state.
+
+const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const str = (k, v) => `<string key="${esc(k)}" value="${esc(v)}"/>`;
+const fecha = (v) => `<date key="time:timestamp" value="${esc(v)}"/>`;
+
+// registrador: instancia de Registrador. soloCerrados: exporta solo los casos completos.
+export function exportarXES(registrador, { soloCerrados = false, nombre = 'KilnMaster' } = {}) {
+  const r = registrador;
+  const out = [];
+  out.push('<?xml version="1.0" encoding="UTF-8"?>');
+  out.push('<log xes.version="1849-2016" xes.features="nested-attributes" xmlns="http://www.xes-standard.org/">');
+  out.push('  <extension name="Concept" prefix="concept" uri="http://www.xes-standard.org/concept.xesext"/>');
+  out.push('  <extension name="Time" prefix="time" uri="http://www.xes-standard.org/time.xesext"/>');
+  out.push('  <extension name="Organizational" prefix="org" uri="http://www.xes-standard.org/org.xesext"/>');
+  out.push('  <extension name="Lifecycle" prefix="lifecycle" uri="http://www.xes-standard.org/lifecycle.xesext"/>');
+  out.push('  <global scope="trace">' + str('concept:name', '__INVALID__') + '</global>');
+  out.push('  <global scope="event">' + str('concept:name', '__INVALID__') + fecha('1970-01-01T00:00:00.000Z') + str('lifecycle:transition', 'complete') + '</global>');
+  out.push('  <classifier name="Activity" keys="concept:name"/>');
+  out.push('  <classifier name="Activity_Lifecycle" keys="concept:name lifecycle:transition"/>');
+  out.push('  ' + str('concept:name', `${nombre} Event Log`));
+  for (const c of r.casosExportables(soloCerrados)) {
+    out.push('  <trace>');
+    out.push('    ' + str('concept:name', c.id));
+    for (const [k, v] of Object.entries(c.atributos)) if (k !== 'concept:name') out.push('    ' + str(k, v));
+    // eventos ordenados por marca de tiempo: start y complete de cada actividad
+    const evs = [];
+    for (const e of c.eventos) {
+      evs.push({ t: e.inicio, orden: 0, e, tr: 'start', estado: e.markovInicio });
+      if (e.fin !== null) evs.push({ t: e.fin, orden: 1, e, tr: 'complete', estado: e.markov });
+    }
+    evs.sort((a, b) => a.t - b.t || a.orden - b.orden);
+    for (const x of evs) {
+      out.push('    <event>' + str('concept:name', x.e.actividad) + fecha(r.marca(x.t)) + str('org:resource', x.e.recurso || '')
+        + str('lifecycle:transition', x.tr) + str('markov:state', x.estado || '') + '</event>');
+    }
+    out.push('  </trace>');
+  }
+  out.push('</log>');
+  return out.join('\n') + '\n';
+}
+=== C:\Users\Andres\Documents\kilnmaster\src\telemetria\index.js ===
+// TelemetrÃ­a de la Fase 2: registrador del Event Log y exportadores (sin Phaser).
+export { Registrador, COLUMNAS } from './registrador.js';
+export { exportarCSV } from './exportarCSV.js';
+export { exportarXES } from './exportarXES.js';
+=== C:\Users\Andres\Documents\kilnmaster\src\telemetria\registrador.js ===
+// Registrador de eventos (docs/log.md). Escucha los cambios del NÃšCLEO (Simulacion: casos y actividades que salen de
+// las transiciones de la red de Petri, los eventos del autÃ³mata y los pasos de la cadena de Markov), nunca las escenas.
+// Sin Phaser ni DOM. Marcas de tiempo: FECHA_BASE_LOG + tiempo de simulaciÃ³n Ã— ESCALA_TIEMPO, en ISO 8601 con ms.
+import { FECHA_BASE_LOG, ESCALA_TIEMPO } from '../config.js';
+
+export const COLUMNAS = ['Case_ID', 'Activity', 'Timestamp_Inicio', 'Timestamp_Fin', 'Resource_ID', 'Markov_State', 'Lifecycle'];
+
+export class Registrador {
+  constructor({ fechaBase = FECHA_BASE_LOG, escala = ESCALA_TIEMPO } = {}) {
+    this.base = Date.parse(fechaBase);
+    this.escala = escala;
+    this.casos = new Map(); // Case_ID -> { id, atributos, inicio, fin, completo, cerrado, eventos: [] }
+    this.eventos = []; // en orden de inicio: { caso, actividad, inicio, fin, recurso, markovInicio, markov }
+    this.abiertas = new Map(); // "caso|actividad" -> evento
+    this.desconectar = [];
+  }
+
+  // Convierte segundos de simulaciÃ³n en una marca ISO 8601 (nunca la hora del computador).
+  marca(t) { return new Date(this.base + Math.round(t * this.escala * 1000)).toISOString(); }
+
+  conectar(sim) {
+    const on = (n, f) => this.desconectar.push(sim.on(n, f));
+    on('casoAbierto', (d) => this.casos.set(d.caso, { id: d.caso, atributos: { ...d.atributos }, inicio: d.t, fin: null, completo: false, cerrado: false, eventos: [] }));
+    on('actividad', (d) => (d.fase === 'inicio' ? this.iniciar(d) : this.terminar(d)));
+    on('casoCerrado', (d) => {
+      const c = this.casos.get(d.caso);
+      if (!c) return;
+      c.cerrado = true; c.completo = d.completo; c.fin = d.t; c.atributos = { ...c.atributos, ...d.atributos, completo: d.completo };
+    });
+    return this;
+  }
+
+  iniciar({ caso, actividad, t, recurso, markov }) {
+    const c = this.casos.get(caso);
+    if (!c) return;
+    const ev = { caso, actividad, inicio: t, fin: null, recurso, markovInicio: markov, markov };
+    this.eventos.push(ev);
+    c.eventos.push(ev);
+    this.abiertas.set(`${caso}|${actividad}`, ev);
+  }
+
+  terminar({ caso, actividad, t, markov }) {
+    const k = `${caso}|${actividad}`;
+    const ev = this.abiertas.get(k);
+    if (!ev) return;
+    ev.fin = t;
+    if (markov) ev.markov = markov;
+    this.abiertas.delete(k);
+  }
+
+  get contadores() {
+    let cerrados = 0, abiertos = 0;
+    for (const c of this.casos.values()) { if (c.cerrado && c.completo) cerrados++; else if (!c.cerrado) abiertos++; }
+    return { abiertos, cerrados, incompletos: this.casos.size - cerrados - abiertos, eventos: this.eventos.length };
+  }
+
+  // Ãšltimos n eventos (para la lista de la tecla L).
+  ultimos(n = 10) {
+    return this.eventos.slice(-n).map((e) => this.fila(e));
+  }
+
+  fila(e) {
+    return {
+      Case_ID: e.caso, Activity: e.actividad,
+      Timestamp_Inicio: this.marca(e.inicio), Timestamp_Fin: e.fin === null ? '' : this.marca(e.fin),
+      Resource_ID: e.recurso || '', Markov_State: e.markov || '', Lifecycle: e.fin === null ? 'start' : 'complete',
+    };
+  }
+
+  // Casos que se exportan: todos, o solo los cerrados completos (empiezan en Cargar_vagon y terminan en Descargar).
+  casosExportables(soloCerrados = false) {
+    return [...this.casos.values()].filter((c) => (soloCerrados ? c.cerrado && c.completo : c.eventos.length > 0));
+  }
+
+  // Filas del log (una por actividad) ordenadas por caso y por inicio.
+  filas({ soloCerrados = false } = {}) {
+    const out = [];
+    for (const c of this.casosExportables(soloCerrados)) {
+      const evs = [...c.eventos].sort((a, b) => a.inicio - b.inicio || (a.fin ?? Infinity) - (b.fin ?? Infinity));
+      for (const e of evs) out.push(this.fila(e));
+    }
+    return out;
+  }
+
+  // Tiempo de espera acumulado por actividad (inicio âˆ’ fin de la actividad anterior del caso), para el mapa de calor.
+  esperaPorActividad() {
+    const res = {};
+    for (const c of this.casos.values()) {
+      const evs = [...c.eventos].sort((a, b) => a.inicio - b.inicio);
+      for (let i = 1; i < evs.length; i++) {
+        if (evs[i - 1].fin === null) continue;
+        res[evs[i].actividad] = (res[evs[i].actividad] || 0) + Math.max(0, evs[i].inicio - evs[i - 1].fin);
+      }
+    }
+    return res;
+  }
+
+  limpiar() { this.desconectar.forEach((f) => f()); this.desconectar = []; }
+}
+=== C:\Users\Andres\Documents\kilnmaster\analisis\mineria.py ===
+# analisis/mineria.py â€” Discovery, Conformance y Performance del Event Log de KilnMaster (guÃ­a 5.9).
+# Uso: python analisis/mineria.py analisis/logs/base.csv [etiqueta]
+# Guarda los modelos y tablas en analisis/salidas/<etiqueta>_*.png|csv y un resumen JSON con las mÃ©tricas.
+import json
+import sys
+import warnings
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import pm4py
+
+warnings.filterwarnings("ignore")
+LOG = sys.argv[1] if len(sys.argv) > 1 else "analisis/logs/base.csv"
+ETQ = sys.argv[2] if len(sys.argv) > 2 else LOG.split("/")[-1].split(".")[0]
+NORMATIVO = "analisis/modelo_normativo.pnml"
+OUT = f"analisis/salidas/{ETQ}_"
+FASES = ["Precalentar", "Cocer", "Enfriar"]
+res = {"log": LOG}
+
+# 1. Cargar y preparar el log (CSV exportado por el simulador). Minutos = minutos de planta (1 paso k = 30 s).
+df = pd.read_csv(LOG, encoding="utf-8-sig")
+df["Timestamp_Inicio"] = pd.to_datetime(df["Timestamp_Inicio"], utc=True)
+df["Timestamp_Fin"] = pd.to_datetime(df["Timestamp_Fin"], utc=True)
+log = pm4py.format_dataframe(df, case_id="Case_ID", activity_key="Activity",
+                             timestamp_key="Timestamp_Fin", start_timestamp_key="Timestamp_Inicio")
+log = log.rename(columns={"Resource_ID": "org:resource"})
+res["casos"], res["eventos"] = int(log["case:concept:name"].nunique()), int(len(log))
+print("Casos:", res["casos"], "Â· Eventos:", res["eventos"])
+variantes = pm4py.get_variants(log)
+res["variantes"] = len(variantes)
+print("Variantes:", len(variantes))
+top = sorted(variantes.items(), key=lambda x: -(x[1] if isinstance(x[1], int) else len(x[1])))[:5]
+res["top_variantes"] = []
+for v, n in top:
+    n = n if isinstance(n, int) else len(n)
+    res["top_variantes"].append({"casos": n, "traza": " -> ".join(v)})
+    print(f"  {n:4d} casos: {' -> '.join(v)}")
+
+# 2. Descubrimiento (Discovery)
+dfg, ini, fin = pm4py.discover_dfg(log)
+pm4py.save_vis_dfg(dfg, ini, fin, OUT + "dfg.png")
+net_a, im_a, fm_a = pm4py.discover_petri_net_alpha(log)
+pm4py.save_vis_petri_net(net_a, im_a, fm_a, OUT + "alpha.png")
+heu = pm4py.discover_heuristics_net(log, dependency_threshold=0.9)
+pm4py.save_vis_heuristics_net(heu, OUT + "heuristic_causal_net.png")
+arbol = pm4py.discover_process_tree_inductive(log, noise_threshold=0.2)
+pm4py.save_vis_process_tree(arbol, OUT + "process_tree.png")
+pm4py.save_vis_bpmn(pm4py.convert_to_bpmn(arbol), OUT + "bpmn.png")
+net, im, fm = pm4py.convert_to_petri_net(arbol)
+pm4py.write_pnml(net, im, fm, OUT + "modelo_descubierto.pnml")
+arbol0 = pm4py.discover_process_tree_inductive(log, noise_threshold=0.0)
+pm4py.save_vis_process_tree(arbol0, OUT + "process_tree_sin_ruido.png")
+res["process_tree"] = str(arbol)
+res["process_tree_sin_ruido"] = str(arbol0)
+res["descubrimiento"] = {
+    "DFG": {"actividades": len({a for a, _ in dfg} | {b for _, b in dfg}), "arcos": len(dfg)},
+    "Alpha": {"transiciones": len([t for t in net_a.transitions if t.label]), "lugares": len(net_a.places), "arcos": len(net_a.arcs)},
+    "Heuristic": {"actividades": len(heu.activities), "arcos": sum(len(n.output_connections) for n in heu.nodes.values())},
+    "Inductive": {"transiciones_visibles": len([t for t in net.transitions if t.label]), "lugares": len(net.places), "arcos": len(net.arcs)},
+}
+print("Process Tree (Inductive, ruido 0.2):", arbol)
+print("Process Tree (Inductive, ruido 0.0):", arbol0)
+
+# 3. Conformidad (Conformance) contra el modelo normativo
+net_n, im_n, fm_n = pm4py.read_pnml(NORMATIVO)
+tbr = pm4py.fitness_token_based_replay(log, net_n, im_n, fm_n)
+ali = pm4py.fitness_alignments(log, net_n, im_n, fm_n)
+prec = pm4py.precision_token_based_replay(log, net_n, im_n, fm_n)
+diag = pm4py.conformance_diagnostics_alignments(log, net_n, im_n, fm_n)
+res["conformidad"] = {"fitness_tokens": tbr["log_fitness"], "trazas_que_ajustan": tbr["perc_fit_traces"],
+                      "fitness_alineamientos": ali["log_fitness"], "precision": prec,
+                      "casos_con_desvio": sum(d["fitness"] < 1 for d in diag), "casos": len(diag)}
+print(f"Fitness (tokens): {tbr['log_fitness']:.3f} Â· trazas que ajustan: {tbr['perc_fit_traces']:.1f} %")
+print(f"Fitness (alineamientos): {ali['log_fitness']:.3f} Â· PrecisiÃ³n: {prec:.3f}")
+print("Casos con desvÃ­o:", res["conformidad"]["casos_con_desvio"], "de", len(diag))
+# movimientos que no estÃ¡n en el modelo (log move) o que el log se salta (model move)
+mov = {}
+for d in diag:
+    for (l, m) in d["alignment"]:
+        if l != ">>" and m == ">>":
+            mov[f"log: {l}"] = mov.get(f"log: {l}", 0) + 1
+        elif l == ">>" and m not in (None, ">>"):
+            mov[f"modelo: {m}"] = mov.get(f"modelo: {m}", 0) + 1
+res["movimientos"] = dict(sorted(mov.items(), key=lambda x: -x[1]))
+print("Movimientos de desvÃ­o:", res["movimientos"])
+# tres casos con desvÃ­o para revisar a mano
+ejemplos = []
+for c in sorted({x for x in log["case:concept:name"]}):
+    tr = log[log["case:concept:name"] == c].sort_values("start_timestamp")
+    acts = list(tr["concept:name"])
+    if "Reparar_vagon" in acts:
+        ejemplos.append({"caso": c, "traza": " -> ".join(acts), "resultado": tr[tr["concept:name"] == "Clasificar_ladrillo"]["Markov_State"].iloc[0]})
+    if len(ejemplos) == 3:
+        break
+res["ejemplos_desvio"] = ejemplos
+
+# 4. DesempeÃ±o (Performance): servicio, espera y cuello de botella
+pdfg, ini, fin = pm4py.discover_performance_dfg(log)
+pm4py.save_vis_performance_dfg(pdfg, ini, fin, OUT + "performance_dfg.png")
+log = log.sort_values(["case:concept:name", "start_timestamp"])
+log["servicio_min"] = (log["time:timestamp"] - log["start_timestamp"]).dt.total_seconds() / 60
+fin_anterior = log.groupby("case:concept:name")["time:timestamp"].shift()
+log["espera_min"] = (log["start_timestamp"] - fin_anterior).dt.total_seconds().fillna(0).clip(lower=0) / 60
+tabla = log.groupby("concept:name").agg(casos=("case:concept:name", "nunique"),
+                                         servicio_medio=("servicio_min", "mean"),
+                                         espera_media=("espera_min", "mean"),
+                                         espera_total=("espera_min", "sum"))
+tabla = tabla.sort_values("espera_total", ascending=False).round(2)
+print(tabla)
+print("Cuello de botella:", tabla.index[0])
+ciclo = log.groupby("case:concept:name").agg(ini=("start_timestamp", "min"), fin=("time:timestamp", "max"))
+ciclo_min = (ciclo["fin"] - ciclo["ini"]).dt.total_seconds() / 60
+print(f"Tiempo de ciclo: media {ciclo_min.mean():.1f} min Â· mÃ¡ximo {ciclo_min.max():.1f} min")
+uso = log.groupby("org:resource")["servicio_min"].sum().sort_values(ascending=False).round(1)
+print("Minutos de servicio por recurso:\n", uso)
+tabla.to_csv(OUT + "desempeno_por_actividad.csv")
+duracion_total = (log["time:timestamp"].max() - log["start_timestamp"].min()).total_seconds() / 60
+res["desempeno"] = {"cuello_de_botella": tabla.index[0], "espera_total_cuello_min": float(tabla["espera_total"].iloc[0]),
+                    "tabla": tabla.reset_index().to_dict(orient="records"),
+                    "ciclo_medio_min": float(ciclo_min.mean()), "ciclo_max_min": float(ciclo_min.max()),
+                    "recurso_mas_cargado": uso.index[0], "uso_recurso_max_min": float(uso.iloc[0]),
+                    "uso_recursos_min": uso.to_dict(), "duracion_total_min": duracion_total,
+                    "casos_por_hora": res["casos"] / (duracion_total / 60)}
+
+# 5. Pregunta guÃ­a de la ficha D.5: Â¿cuÃ¡nto espera cada vagÃ³n a que la zona siguiente libere su token?
+#    Â¿Hay relaciÃ³n entre esa espera y la fisura?
+#    - Espera por token = espera antes de Entrar_Z1 (patio R2, fuera del horno), de Cocer (Z2), de Enfriar (Z4)
+#      y de Salir_horno (R1). Las tres Ãºltimas ocurren con la carga YA LISTA pero todavÃ­a dentro del horno.
+#    - Un daÃ±o "durante la espera" es un Reparar_vagon que empieza despuÃ©s de que terminÃ³ la fase tÃ©rmica anterior
+#      (esa actividad cerrÃ³ con un estado transitorio: la carga estaba lista y esperando un token).
+espera_token = {a: float(tabla.loc[a, "espera_media"]) for a in ["Entrar_Z1", "Cocer", "Enfriar", "Salir_horno"] if a in tabla.index}
+danos_servicio = danos_espera = 0
+espera_antes_dano = []
+for c, tr in log.groupby("case:concept:name"):
+    tr = tr.sort_values(["start_timestamp", "time:timestamp"])
+    acts = list(tr["concept:name"])
+    if "Reparar_vagon" not in acts:
+        continue
+    i = acts.index("Reparar_vagon")
+    prev = tr.iloc[i - 1]
+    if prev["Markov_State"] in ("Fisurado", "Sobrecocido"):
+        danos_servicio += 1
+    else:
+        danos_espera += 1
+        espera_antes_dano.append(tr.iloc[i]["espera_min"])
+total_danos = danos_servicio + danos_espera
+esperados = res["casos"] * 0.3091  # B(Fisurado) + B(Sobrecocido) desde Precalentando
+from scipy.stats import binomtest
+bt = binomtest(total_danos, res["casos"], 0.3091)
+res_caso = log[log["concept:name"] == "Clasificar_ladrillo"].set_index("case:concept:name")["Markov_State"]
+esp_horno = log[log["concept:name"].isin(["Cocer", "Enfriar", "Salir_horno"])].groupby("case:concept:name")["espera_min"].sum()
+casos_df = pd.DataFrame({"resultado": res_caso, "espera_horno_min": esp_horno}).fillna(0)
+casos_df.to_csv(OUT + "casos_espera_resultado.csv")
+res["pregunta_guia"] = {
+    "espera_media_por_token_min": espera_token,
+    "danos_total": total_danos, "danos_esperados_por_B": esperados, "binomial_p": float(bt.pvalue),
+    "danos_durante_servicio": danos_servicio, "danos_durante_espera": danos_espera,
+    "espera_media_antes_del_dano_min": float(np.mean(espera_antes_dano)) if espera_antes_dano else 0.0,
+}
+print("Espera media por token (min):", {k: round(v, 2) for k, v in espera_token.items()})
+print(f"DaÃ±os (Fisurado o Sobrecocido): {total_danos} de {res['casos']} = {total_danos / res['casos']:.3f} "
+      f"(B dice 0,309 â†’ {esperados:.1f}; prueba binomial p = {bt.pvalue:.4f})")
+print(f"  durante el servicio: {danos_servicio} Â· durante la espera por token (carga ya lista): {danos_espera}")
+fig, ax = plt.subplots(figsize=(6.4, 3.4))
+ax.bar(["Esperados por B\n(horno sin esperas)"], [esperados], color="#9aa3ad")
+ax.bar(["Observados en el log"], [danos_servicio], color="#e0b21b", label="durante el servicio")
+ax.bar(["Observados en el log"], [danos_espera], bottom=[danos_servicio], color="#d64545", label="durante la espera por token")
+ax.text(0, esperados + 1.5, f"{esperados:.1f}", ha="center")
+ax.text(1, total_danos + 1.5, f"{total_danos} ({danos_servicio} + {danos_espera})", ha="center")
+ax.set_ylim(0, max(esperados, total_danos) * 1.2); ax.legend(fontsize=8, loc="lower right")
+ax.set_ylabel("Cargas daÃ±adas (Fisurado + Sobrecocido)"); ax.set_title(f"KilnMaster Â· daÃ±os y espera por token ({ETQ}, {res['casos']} casos)")
+fig.tight_layout(); fig.savefig(OUT + "espera_vs_dano.png", dpi=130)
+
+json.dump(res, open(OUT + "metricas.json", "w", encoding="utf-8"), indent=2, ensure_ascii=False, default=str)
+print("MÃ©tricas guardadas en", OUT + "metricas.json")
+=== C:\Users\Andres\Documents\kilnmaster\analisis\comparar.py ===
+# analisis/comparar.py â€” tabla de la mejora (guÃ­a 5.9 e): log base contra log mejorado, misma semilla.
+# Uso: python analisis/comparar.py   (despuÃ©s de correr mineria.py con base y mejorado)
+import json
+import pandas as pd
+
+TURNO_MIN = 18.0  # un turno = 180 s de simulaciÃ³n Ã— 6 = 18 min de planta
+
+
+def casos_en_turno(ruta):
+    df = pd.read_csv(ruta, encoding="utf-8-sig", parse_dates=["Timestamp_Inicio", "Timestamp_Fin"])
+    t0 = df["Timestamp_Inicio"].min()
+    fin = df[df["Activity"] == "Descargar"]["Timestamp_Fin"]
+    return int(((fin - t0).dt.total_seconds() / 60 <= TURNO_MIN).sum())
+
+
+b = json.load(open("analisis/salidas/base_metricas.json", encoding="utf-8"))
+m = json.load(open("analisis/salidas/mejorado_metricas.json", encoding="utf-8"))
+filas = [
+    ("Tiempo de ciclo medio (min)", b["desempeno"]["ciclo_medio_min"], m["desempeno"]["ciclo_medio_min"]),
+    (f"Espera total en el cuello de botella ({b['desempeno']['cuello_de_botella']}, min)", b["desempeno"]["espera_total_cuello_min"], m["desempeno"]["espera_total_cuello_min"]),
+    ("Casos cerrados en el turno (18 min de planta)", casos_en_turno("analisis/logs/base.csv"), casos_en_turno("analisis/logs/mejorado.csv")),
+    ("Casos cerrados por hora de planta", b["desempeno"]["casos_por_hora"], m["desempeno"]["casos_por_hora"]),
+    ("Fitness contra el modelo normativo (alineamientos)", b["conformidad"]["fitness_alineamientos"], m["conformidad"]["fitness_alineamientos"]),
+    (f"Uso del recurso mÃ¡s cargado ({b['desempeno']['recurso_mas_cargado']}, min)", b["desempeno"]["uso_recurso_max_min"], m["desempeno"]["uso_recursos_min"][b["desempeno"]["recurso_mas_cargado"]]),
+    ("Cargas daÃ±adas (Fisurado + Sobrecocido)", b["pregunta_guia"]["danos_total"], m["pregunta_guia"]["danos_total"]),
+    ("DaÃ±os durante la espera por token", b["pregunta_guia"]["danos_durante_espera"], m["pregunta_guia"]["danos_durante_espera"]),
+]
+tabla = pd.DataFrame(filas, columns=["Indicador", "Log base (5 vagones)", "Log mejorado (4 vagones)"])
+tabla["Cambio (%)"] = ((tabla.iloc[:, 2] - tabla.iloc[:, 1]) / tabla.iloc[:, 1] * 100).round(1)
+tabla = tabla.round(3)
+print(tabla.to_string(index=False))
+tabla.to_csv("analisis/salidas/comparacion_mejora.csv", index=False)
+with open("analisis/salidas/comparacion_mejora.md", "w", encoding="utf-8") as f:
+    f.write("| Indicador | Log base | Log mejorado | Cambio (%) |\n|---|---|---|---|\n")
+    for _, r in tabla.iterrows():
+        f.write(f"| {r.iloc[0]} | {r.iloc[1]} | {r.iloc[2]} | {r.iloc[3]} |\n")

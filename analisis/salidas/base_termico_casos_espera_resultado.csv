@@ -1,0 +1,301 @@
+caso,resultado,origen_dano,espera_previa_min,espera_posterior_min,espera_horno_min
+VAG-0001,Fisurado,servicio,0.0,2.4,2.4
+VAG-0002,Conforme,sin daño,1.0,0.0,1.0
+VAG-0003,Fisurado,espera,0.6,0.0,0.6
+VAG-0004,Fisurado,servicio,0.0,0.7,0.7
+VAG-0005,Conforme,sin daño,0.1,0.0,0.1
+VAG-0006,Fisurado,servicio,0.1,0.9,1.0
+VAG-0007,Conforme,sin daño,2.1,0.0,2.1
+VAG-0008,Conforme,sin daño,3.0,0.0,3.0
+VAG-0009,Conforme,sin daño,1.5,0.0,1.5
+VAG-0010,Conforme,sin daño,0.0,0.0,0.0
+VAG-0011,Conforme,sin daño,0.0,0.0,0.0
+VAG-0012,Sobrecocido,servicio,0.0,0.0,0.0
+VAG-0013,Conforme,sin daño,0.1,0.0,0.1
+VAG-0014,Conforme,sin daño,0.8,0.0,0.8
+VAG-0015,Conforme,sin daño,0.5,0.0,0.5
+VAG-0016,Conforme,sin daño,0.1,0.0,0.1
+VAG-0017,Fisurado,servicio,0.1,0.0,0.1
+VAG-0018,Conforme,sin daño,0.1,0.0,0.1
+VAG-0019,Conforme,sin daño,0.1,0.0,0.1
+VAG-0020,Conforme,sin daño,0.6,0.0,0.6
+VAG-0021,Conforme,sin daño,0.5,0.0,0.5
+VAG-0022,Conforme,sin daño,0.1,0.0,0.1
+VAG-0023,Conforme,sin daño,0.1,0.0,0.1
+VAG-0024,Conforme,sin daño,0.0,0.0,0.0
+VAG-0025,Conforme,sin daño,1.0,0.0,1.0
+VAG-0026,Conforme,sin daño,1.0,0.0,1.0
+VAG-0027,Conforme,sin daño,0.6,0.0,0.6
+VAG-0028,Conforme,sin daño,0.6,0.0,0.6
+VAG-0029,Fisurado,servicio,0.0,0.9,0.9
+VAG-0030,Fisurado,servicio,0.1,0.0,0.1
+VAG-0031,Conforme,sin daño,1.6,0.0,1.6
+VAG-0032,Conforme,sin daño,2.0,0.0,2.0
+VAG-0033,Conforme,sin daño,0.6,0.0,0.6
+VAG-0034,Conforme,sin daño,0.7,0.0,0.7
+VAG-0035,Conforme,sin daño,0.6,0.0,0.6
+VAG-0036,Fisurado,servicio,0.0,1.1,1.1
+VAG-0037,Sobrecocido,servicio,0.0,0.0,0.0
+VAG-0038,Conforme,sin daño,1.1,0.0,1.1
+VAG-0039,Fisurado,servicio,0.0,1.9,1.9
+VAG-0040,Conforme,sin daño,0.5,0.0,0.5
+VAG-0041,Conforme,sin daño,0.1,0.0,0.1
+VAG-0042,Conforme,sin daño,0.1,0.0,0.1
+VAG-0043,Conforme,sin daño,0.1,0.0,0.1
+VAG-0044,Conforme,sin daño,0.0,0.0,0.0
+VAG-0045,Conforme,sin daño,0.5,0.0,0.5
+VAG-0046,Conforme,sin daño,1.1,0.0,1.1
+VAG-0047,Fisurado,espera,0.5,1.0,1.5
+VAG-0048,Conforme,sin daño,2.2,0.0,2.2
+VAG-0049,Fisurado,servicio,0.0,1.4,1.4
+VAG-0050,Conforme,sin daño,0.1,0.0,0.1
+VAG-0051,Conforme,sin daño,0.7,0.0,0.7
+VAG-0052,Fisurado,espera,0.5,0.5,1.0
+VAG-0053,Fisurado,servicio,0.0,2.4,2.4
+VAG-0054,Fisurado,servicio,0.0,1.9,1.9
+VAG-0055,Conforme,sin daño,1.6,0.0,1.6
+VAG-0056,Conforme,sin daño,1.0,0.0,1.0
+VAG-0057,Fisurado,servicio,0.0,0.0,0.0
+VAG-0058,Sobrecocido,espera,0.5,0.4,0.9
+VAG-0059,Fisurado,servicio,1.0,0.0,1.0
+VAG-0060,Conforme,sin daño,0.6,0.0,0.6
+VAG-0061,Fisurado,espera,1.0,0.5,1.5
+VAG-0062,Sobrecocido,servicio,0.0,1.0,1.0
+VAG-0063,Conforme,sin daño,0.7,0.0,0.7
+VAG-0064,Fisurado,servicio,0.0,0.9,0.9
+VAG-0065,Conforme,sin daño,0.1,0.0,0.1
+VAG-0066,Sobrecocido,servicio,0.0,0.0,0.0
+VAG-0067,Conforme,sin daño,1.2,0.0,1.2
+VAG-0068,Fisurado,servicio,1.2,0.0,1.2
+VAG-0069,Fisurado,servicio,0.0,1.2,1.2
+VAG-0070,Fisurado,espera,0.8,0.0,0.8
+VAG-0071,Conforme,sin daño,1.7,0.0,1.7
+VAG-0072,Fisurado,servicio,0.0,2.4,2.4
+VAG-0073,Conforme,sin daño,0.0,0.0,0.0
+VAG-0074,Conforme,sin daño,1.0,0.0,1.0
+VAG-0075,Conforme,sin daño,1.0,0.0,1.0
+VAG-0076,Conforme,sin daño,1.5,0.0,1.5
+VAG-0077,Sobrecocido,servicio,0.0,0.9,0.9
+VAG-0078,Sobrecocido,espera,1.0,0.0,1.0
+VAG-0079,Conforme,sin daño,1.2000000000000002,0.0,1.2000000000000002
+VAG-0080,Conforme,sin daño,1.8,0.0,1.8
+VAG-0081,Fisurado,servicio,0.0,2.5,2.5
+VAG-0082,Fisurado,servicio,0.0,2.5,2.5
+VAG-0083,Fisurado,servicio,0.0,2.5,2.5
+VAG-0084,Fisurado,servicio,0.0,1.4,1.4
+VAG-0085,Fisurado,servicio,0.0,2.4,2.4
+VAG-0086,Sobrecocido,servicio,0.0,1.4,1.4
+VAG-0087,Conforme,sin daño,0.1,0.0,0.1
+VAG-0088,Fisurado,servicio,0.1,0.0,0.1
+VAG-0089,Conforme,sin daño,0.6,0.0,0.6
+VAG-0090,Conforme,sin daño,0.5,0.0,0.5
+VAG-0091,Conforme,sin daño,0.1,0.0,0.1
+VAG-0092,Conforme,sin daño,1.5,0.0,1.5
+VAG-0093,Conforme,sin daño,0.5,0.0,0.5
+VAG-0094,Sobrecocido,espera,0.5,0.0,0.5
+VAG-0095,Fisurado,servicio,0.0,0.4,0.4
+VAG-0096,Conforme,sin daño,0.8,0.0,0.8
+VAG-0097,Conforme,sin daño,0.1,0.0,0.1
+VAG-0098,Conforme,sin daño,0.1,0.0,0.1
+VAG-0099,Conforme,sin daño,0.1,0.0,0.1
+VAG-0100,Conforme,sin daño,0.0,0.0,0.0
+VAG-0101,Conforme,sin daño,1.1,0.0,1.1
+VAG-0102,Conforme,sin daño,0.0,0.0,0.0
+VAG-0103,Fisurado,servicio,0.0,1.9,1.9
+VAG-0104,Conforme,sin daño,1.1,0.0,1.1
+VAG-0105,Fisurado,servicio,0.6,0.4,1.0
+VAG-0106,Fisurado,servicio,0.0,1.9,1.9
+VAG-0107,Conforme,sin daño,0.1,0.0,0.1
+VAG-0108,Fisurado,servicio,0.0,0.5,0.5
+VAG-0109,Conforme,sin daño,1.2,0.0,1.2
+VAG-0110,Fisurado,servicio,0.0,1.9,1.9
+VAG-0111,Fisurado,servicio,0.0,0.9,0.9
+VAG-0112,Conforme,sin daño,0.0,0.0,0.0
+VAG-0113,Conforme,sin daño,0.5,0.0,0.5
+VAG-0114,Conforme,sin daño,0.5,0.0,0.5
+VAG-0115,Conforme,sin daño,0.1,0.0,0.1
+VAG-0116,Conforme,sin daño,0.0,0.0,0.0
+VAG-0117,Conforme,sin daño,0.1,0.0,0.1
+VAG-0118,Conforme,sin daño,0.0,0.0,0.0
+VAG-0119,Fisurado,servicio,0.0,2.0,2.0
+VAG-0120,Conforme,sin daño,1.1,0.0,1.1
+VAG-0121,Fisurado,servicio,0.0,1.5,1.5
+VAG-0122,Sobrecocido,espera,0.5,0.0,0.5
+VAG-0123,Fisurado,servicio,0.0,2.0,2.0
+VAG-0124,Conforme,sin daño,1.2000000000000002,0.0,1.2000000000000002
+VAG-0125,Fisurado,servicio,0.0,1.4,1.4
+VAG-0126,Conforme,sin daño,2.0,0.0,2.0
+VAG-0127,Sobrecocido,servicio,0.0,2.5,2.5
+VAG-0128,Conforme,sin daño,1.1,0.0,1.1
+VAG-0129,Fisurado,servicio,0.0,1.4,1.4
+VAG-0130,Conforme,sin daño,0.5,0.0,0.5
+VAG-0131,Conforme,sin daño,0.0,0.0,0.0
+VAG-0132,Conforme,sin daño,0.5,0.0,0.5
+VAG-0133,Conforme,sin daño,0.1,0.0,0.1
+VAG-0134,Fisurado,servicio,0.1,0.0,0.1
+VAG-0135,Fisurado,espera,0.5,0.5,1.0
+VAG-0136,Conforme,sin daño,0.0,0.0,0.0
+VAG-0137,Fisurado,servicio,0.0,1.6,1.6
+VAG-0138,Conforme,sin daño,0.7,0.0,0.7
+VAG-0139,Fisurado,servicio,0.1,2.0,2.1
+VAG-0140,Conforme,sin daño,2.1,0.0,2.1
+VAG-0141,Fisurado,servicio,0.0,0.9,0.9
+VAG-0142,Conforme,sin daño,0.1,0.0,0.1
+VAG-0143,Conforme,sin daño,0.7,0.0,0.7
+VAG-0144,Conforme,sin daño,0.1,0.0,0.1
+VAG-0145,Fisurado,servicio,0.0,2.4,2.4
+VAG-0146,Fisurado,servicio,0.0,2.4,2.4
+VAG-0147,Conforme,sin daño,0.5,0.0,0.5
+VAG-0148,Fisurado,servicio,0.1,0.0,0.1
+VAG-0149,Conforme,sin daño,1.1,0.0,1.1
+VAG-0150,Conforme,sin daño,0.5,0.0,0.5
+VAG-0151,Sobrecocido,espera,0.6,0.0,0.6
+VAG-0152,Conforme,sin daño,0.1,0.0,0.1
+VAG-0153,Conforme,sin daño,1.3,0.0,1.3
+VAG-0154,Sobrecocido,espera,0.5,0.5,1.0
+VAG-0155,Sobrecocido,servicio,0.0,1.4,1.4
+VAG-0156,Conforme,sin daño,1.6,0.0,1.6
+VAG-0157,Conforme,sin daño,1.2000000000000002,0.0,1.2000000000000002
+VAG-0158,Fisurado,espera,1.5,0.0,1.5
+VAG-0159,Fisurado,servicio,0.0,0.9,0.9
+VAG-0160,Conforme,sin daño,0.30000000000000004,0.0,0.30000000000000004
+VAG-0161,Fisurado,espera,0.5,0.0,0.5
+VAG-0162,Conforme,sin daño,0.6,0.0,0.6
+VAG-0163,Fisurado,servicio,0.0,0.9,0.9
+VAG-0164,Conforme,sin daño,0.1,0.0,0.1
+VAG-0165,Conforme,sin daño,1.0,0.0,1.0
+VAG-0166,Sobrecocido,servicio,0.0,0.4,0.4
+VAG-0167,Conforme,sin daño,0.6,0.0,0.6
+VAG-0168,Conforme,sin daño,1.0,0.0,1.0
+VAG-0169,Conforme,sin daño,0.0,0.0,0.0
+VAG-0170,Conforme,sin daño,0.5,0.0,0.5
+VAG-0171,Conforme,sin daño,0.1,0.0,0.1
+VAG-0172,Sobrecocido,servicio,0.0,0.4,0.4
+VAG-0173,Fisurado,espera,1.1,0.0,1.1
+VAG-0174,Conforme,sin daño,2.1,0.0,2.1
+VAG-0175,Fisurado,espera,0.5,0.5,1.0
+VAG-0176,Sobrecocido,espera,0.6,0.9,1.5
+VAG-0177,Conforme,sin daño,2.6,0.0,2.6
+VAG-0178,Fisurado,servicio,0.0,1.5,1.5
+VAG-0179,Conforme,sin daño,0.6,0.0,0.6
+VAG-0180,Fisurado,servicio,0.0,0.9,0.9
+VAG-0181,Conforme,sin daño,0.1,0.0,0.1
+VAG-0182,Conforme,sin daño,0.5,0.0,0.5
+VAG-0183,Conforme,sin daño,0.1,0.0,0.1
+VAG-0184,Sobrecocido,servicio,0.0,0.5,0.5
+VAG-0185,Conforme,sin daño,1.1,0.0,1.1
+VAG-0186,Fisurado,servicio,0.0,2.0,2.0
+VAG-0187,Conforme,sin daño,2.2,0.0,2.2
+VAG-0188,Fisurado,servicio,0.0,3.5,3.5
+VAG-0189,Fisurado,servicio,0.0,1.9,1.9
+VAG-0190,Fisurado,servicio,0.0,1.5,1.5
+VAG-0191,Conforme,sin daño,0.1,0.0,0.1
+VAG-0192,Fisurado,servicio,0.0,0.9,0.9
+VAG-0193,Conforme,sin daño,0.6,0.0,0.6
+VAG-0194,Conforme,sin daño,1.0,0.0,1.0
+VAG-0195,Fisurado,servicio,0.5,0.0,0.5
+VAG-0196,Conforme,sin daño,0.6,0.0,0.6
+VAG-0197,Conforme,sin daño,0.5,0.0,0.5
+VAG-0198,Conforme,sin daño,0.6,0.0,0.6
+VAG-0199,Conforme,sin daño,0.5,0.0,0.5
+VAG-0200,Conforme,sin daño,0.5,0.0,0.5
+VAG-0201,Conforme,sin daño,0.5,0.0,0.5
+VAG-0202,Conforme,sin daño,1.0,0.0,1.0
+VAG-0203,Conforme,sin daño,0.7,0.0,0.7
+VAG-0204,Conforme,sin daño,0.6,0.0,0.6
+VAG-0205,Fisurado,servicio,0.0,1.4,1.4
+VAG-0206,Conforme,sin daño,0.0,0.0,0.0
+VAG-0207,Conforme,sin daño,0.1,0.0,0.1
+VAG-0208,Conforme,sin daño,0.0,0.0,0.0
+VAG-0209,Conforme,sin daño,0.5,0.0,0.5
+VAG-0210,Conforme,sin daño,1.0,0.0,1.0
+VAG-0211,Conforme,sin daño,0.1,0.0,0.1
+VAG-0212,Conforme,sin daño,0.1,0.0,0.1
+VAG-0213,Conforme,sin daño,0.5,0.0,0.5
+VAG-0214,Conforme,sin daño,0.6,0.0,0.6
+VAG-0215,Conforme,sin daño,0.6,0.0,0.6
+VAG-0216,Fisurado,servicio,0.0,0.9,0.9
+VAG-0217,Fisurado,servicio,0.1,0.0,0.1
+VAG-0218,Conforme,sin daño,1.1,0.0,1.1
+VAG-0219,Conforme,sin daño,0.5,0.0,0.5
+VAG-0220,Conforme,sin daño,1.1,0.0,1.1
+VAG-0221,Conforme,sin daño,1.0,0.0,1.0
+VAG-0222,Conforme,sin daño,0.1,0.0,0.1
+VAG-0223,Conforme,sin daño,0.1,0.0,0.1
+VAG-0224,Conforme,sin daño,0.1,0.0,0.1
+VAG-0225,Conforme,sin daño,0.1,0.0,0.1
+VAG-0226,Fisurado,servicio,0.0,0.5,0.5
+VAG-0227,Sobrecocido,servicio,0.0,0.4,0.4
+VAG-0228,Conforme,sin daño,0.1,0.0,0.1
+VAG-0229,Sobrecocido,espera,0.5,0.5,1.0
+VAG-0230,Fisurado,servicio,0.0,1.9,1.9
+VAG-0231,Fisurado,servicio,0.0,1.4,1.4
+VAG-0232,Conforme,sin daño,0.1,0.0,0.1
+VAG-0233,Fisurado,servicio,0.0,0.0,0.0
+VAG-0234,Conforme,sin daño,0.0,0.0,0.0
+VAG-0235,Fisurado,servicio,0.6,0.0,0.6
+VAG-0236,Fisurado,espera,1.5,0.0,1.5
+VAG-0237,Conforme,sin daño,2.6,0.0,2.6
+VAG-0238,Fisurado,servicio,2.1,0.0,2.1
+VAG-0239,Conforme,sin daño,0.6,0.0,0.6
+VAG-0240,Fisurado,servicio,0.5,0.0,0.5
+VAG-0241,Conforme,sin daño,1.1,0.0,1.1
+VAG-0242,Conforme,sin daño,1.5,0.0,1.5
+VAG-0243,Fisurado,servicio,0.0,1.6,1.6
+VAG-0244,Conforme,sin daño,0.2,0.0,0.2
+VAG-0245,Fisurado,servicio,0.1,0.0,0.1
+VAG-0246,Sobrecocido,espera,0.5,0.0,0.5
+VAG-0247,Conforme,sin daño,0.6,0.0,0.6
+VAG-0248,Sobrecocido,servicio,0.6,0.0,0.6
+VAG-0249,Conforme,sin daño,0.6,0.0,0.6
+VAG-0250,Sobrecocido,servicio,0.6,0.9,1.5
+VAG-0251,Sobrecocido,servicio,0.0,0.0,0.0
+VAG-0252,Conforme,sin daño,0.0,0.0,0.0
+VAG-0253,Conforme,sin daño,1.1,0.0,1.1
+VAG-0254,Conforme,sin daño,1.0,0.0,1.0
+VAG-0255,Conforme,sin daño,1.1,0.0,1.1
+VAG-0256,Conforme,sin daño,1.2,0.0,1.2
+VAG-0257,Fisurado,servicio,0.0,2.5,2.5
+VAG-0258,Fisurado,servicio,0.0,2.4,2.4
+VAG-0259,Fisurado,servicio,0.0,2.0,2.0
+VAG-0260,Sobrecocido,servicio,0.0,0.0,0.0
+VAG-0261,Fisurado,servicio,0.0,1.9,1.9
+VAG-0262,Conforme,sin daño,2.1,0.0,2.1
+VAG-0263,Conforme,sin daño,2.5,0.0,2.5
+VAG-0264,Conforme,sin daño,0.5,0.0,0.5
+VAG-0265,Conforme,sin daño,0.0,0.0,0.0
+VAG-0266,Conforme,sin daño,0.6,0.0,0.6
+VAG-0267,Sobrecocido,servicio,0.0,0.4,0.4
+VAG-0268,Conforme,sin daño,1.3,0.0,1.3
+VAG-0269,Conforme,sin daño,0.5,0.0,0.5
+VAG-0270,Conforme,sin daño,0.1,0.0,0.1
+VAG-0271,Conforme,sin daño,0.5,0.0,0.5
+VAG-0272,Conforme,sin daño,0.0,0.0,0.0
+VAG-0273,Sobrecocido,espera,0.5,1.1,1.6
+VAG-0274,Conforme,sin daño,2.3,0.0,2.3
+VAG-0275,Conforme,sin daño,2.0,0.0,2.0
+VAG-0276,Sobrecocido,espera,1.5,0.4,1.9
+VAG-0277,Conforme,sin daño,1.0,0.0,1.0
+VAG-0278,Conforme,sin daño,1.5,0.0,1.5
+VAG-0279,Conforme,sin daño,1.0,0.0,1.0
+VAG-0280,Conforme,sin daño,0.6,0.0,0.6
+VAG-0281,Conforme,sin daño,0.5,0.0,0.5
+VAG-0282,Conforme,sin daño,0.1,0.0,0.1
+VAG-0283,Sobrecocido,servicio,0.0,0.4,0.4
+VAG-0284,Conforme,sin daño,0.6,0.0,0.6
+VAG-0285,Conforme,sin daño,0.6,0.0,0.6
+VAG-0286,Conforme,sin daño,0.1,0.0,0.1
+VAG-0287,Fisurado,servicio,0.0,1.5,1.5
+VAG-0288,Conforme,sin daño,0.1,0.0,0.1
+VAG-0289,Fisurado,servicio,0.0,1.4,1.4
+VAG-0290,Conforme,sin daño,0.5,0.0,0.5
+VAG-0291,Conforme,sin daño,1.1,0.0,1.1
+VAG-0292,Conforme,sin daño,1.0,0.0,1.0
+VAG-0293,Conforme,sin daño,0.1,0.0,0.1
+VAG-0294,Fisurado,servicio,0.0,0.4,0.4
+VAG-0295,Conforme,sin daño,0.6,0.0,0.6
+VAG-0296,Fisurado,servicio,0.5,0.0,0.5
+VAG-0297,Conforme,sin daño,1.1,0.0,1.1
+VAG-0298,Sobrecocido,espera,0.5,0.4,0.9
+VAG-0299,Conforme,sin daño,0.5,0.0,0.5
+VAG-0300,Sobrecocido,espera,0.5,0.0,0.5

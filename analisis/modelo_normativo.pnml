@@ -5,11 +5,6 @@
       <text>KilnMaster_normativo</text>
     </name>
     <page id="n0">
-      <place id="p6">
-        <name>
-          <text>p6</text>
-        </name>
-      </place>
       <place id="i">
         <name>
           <text>i</text>
@@ -17,6 +12,11 @@
         <initialMarking>
           <text>1</text>
         </initialMarking>
+      </place>
+      <place id="p1">
+        <name>
+          <text>p1</text>
+        </name>
       </place>
       <place id="p2">
         <name>
@@ -28,11 +28,6 @@
           <text>p4</text>
         </name>
       </place>
-      <place id="p1">
-        <name>
-          <text>p1</text>
-        </name>
-      </place>
       <place id="p3">
         <name>
           <text>p3</text>
@@ -41,6 +36,11 @@
       <place id="p5">
         <name>
           <text>p5</text>
+        </name>
+      </place>
+      <place id="p6">
+        <name>
+          <text>p6</text>
         </name>
       </place>
       <place id="p7">
@@ -58,29 +58,14 @@
           <text>Cargar_vagon</text>
         </name>
       </transition>
-      <transition id="t_Cocer">
-        <name>
-          <text>Cocer</text>
-        </name>
-      </transition>
-      <transition id="t_Clasificar_ladrillo">
-        <name>
-          <text>Clasificar_ladrillo</text>
-        </name>
-      </transition>
       <transition id="t_Entrar_Z1">
         <name>
           <text>Entrar_Z1</text>
         </name>
       </transition>
-      <transition id="t_Precalentar">
+      <transition id="t_Cocer">
         <name>
-          <text>Precalentar</text>
-        </name>
-      </transition>
-      <transition id="t_Enfriar">
-        <name>
-          <text>Enfriar</text>
+          <text>Cocer</text>
         </name>
       </transition>
       <transition id="t_Salir_horno">
@@ -93,22 +78,37 @@
           <text>Descargar</text>
         </name>
       </transition>
-      <arc id="140089169845216" source="i" target="t_Cargar_vagon"/>
-      <arc id="140089169736544" source="t_Entrar_Z1" target="p2"/>
-      <arc id="140089170297184" source="p3" target="t_Cocer"/>
-      <arc id="140089520133120" source="p5" target="t_Salir_horno"/>
-      <arc id="140089520129760" source="t_Salir_horno" target="p6"/>
-      <arc id="140089524218304" source="p7" target="t_Descargar"/>
-      <arc id="140089169889872" source="p1" target="t_Entrar_Z1"/>
-      <arc id="140089169888592" source="t_Cargar_vagon" target="p1"/>
-      <arc id="140089169736848" source="p2" target="t_Precalentar"/>
-      <arc id="140089171665712" source="t_Precalentar" target="p3"/>
-      <arc id="140089170297456" source="t_Cocer" target="p4"/>
-      <arc id="140089171768912" source="p4" target="t_Enfriar"/>
-      <arc id="140089171768656" source="t_Enfriar" target="p5"/>
-      <arc id="140089170252688" source="p6" target="t_Clasificar_ladrillo"/>
-      <arc id="140089170252912" source="t_Clasificar_ladrillo" target="p7"/>
-      <arc id="140089523544400" source="t_Descargar" target="o"/>
+      <transition id="t_Enfriar">
+        <name>
+          <text>Enfriar</text>
+        </name>
+      </transition>
+      <transition id="t_Precalentar">
+        <name>
+          <text>Precalentar</text>
+        </name>
+      </transition>
+      <transition id="t_Clasificar_ladrillo">
+        <name>
+          <text>Clasificar_ladrillo</text>
+        </name>
+      </transition>
+      <arc id="140009129629824" source="i" target="t_Cargar_vagon"/>
+      <arc id="140009129629536" source="t_Cargar_vagon" target="p1"/>
+      <arc id="140009128499616" source="p2" target="t_Precalentar"/>
+      <arc id="140009128502976" source="t_Entrar_Z1" target="p2"/>
+      <arc id="140009128502496" source="t_Precalentar" target="p3"/>
+      <arc id="140009128504896" source="t_Cocer" target="p4"/>
+      <arc id="140009128504992" source="p4" target="t_Enfriar"/>
+      <arc id="140009128505184" source="t_Salir_horno" target="p6"/>
+      <arc id="140009128505280" source="p6" target="t_Clasificar_ladrillo"/>
+      <arc id="140009128505472" source="t_Descargar" target="o"/>
+      <arc id="140009128328944" source="p1" target="t_Entrar_Z1"/>
+      <arc id="140009128504848" source="p3" target="t_Cocer"/>
+      <arc id="140009128505040" source="t_Enfriar" target="p5"/>
+      <arc id="140009128505136" source="p5" target="t_Salir_horno"/>
+      <arc id="140009128505328" source="t_Clasificar_ladrillo" target="p7"/>
+      <arc id="140009128505424" source="p7" target="t_Descargar"/>
     </page>
     <finalmarkings>
       <marking>

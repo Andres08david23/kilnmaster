@@ -20,5 +20,8 @@
   "type": "module",
   "devDependencies": {
     "vite": "^8.3.8"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^11.1.13"
   }
 }

@@ -4,3 +4,5 @@ dist
 analisis/logs/*.xes
 !analisis/logs/entrega/*.xes
 __pycache__/
+
+.ranking-local.json*

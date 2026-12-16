@@ -1,3 +1,4 @@
+import { registrarTurno, ranking, menuAbierto } from '../menu/jugador.js';
 // Pantalla de resultados al final del turno: producción, fallas, intentos bloqueados, quebrados, deadlocks evitados,
 // puntaje frente a la meta y los 6 logros. Desde aquí se pasa al turno siguiente, se reintenta o se vuelve al título.
 import { ANCHO, ALTO, TURNOS } from '../config.js';
@@ -58,7 +59,7 @@ export class Resultados extends Phaser.Scene {
       this.add.text(560, 132 + i * 26, `${ok ? '★' : '☆'} ${nombre}${nuevo ? '  (Fase 2)' : ''}`, F(14, ok ? '#ffd34a' : '#6b7480'));
     });
     const boton = (x, texto, color, fn, y = 488, w = 250) => {
-      this.add.rectangle(x, y, w, 36, color).setInteractive({ useHandCursor: true }).on('pointerdown', fn);
+      this.add.rectangle(x, y, w, 36, color).setInteractive({ useHandCursor: true }).on('pointerup', fn);
       this.add.text(x, y, texto, F(13, '#ffffff')).setOrigin(0.5);
     };
     const reg = this.registry.get('registrador');
@@ -67,10 +68,25 @@ export class Resultados extends Phaser.Scene {
       boton(640, 'Exportar log CSV', 0x3b7dd8, () => exp('csv'), 430, 150);
       boton(800, 'Exportar log XES', 0x3b7dd8, () => exp('xes'), 430, 150);
     }
+    const marca = this.add.text(60, 450, 'Guardando puntaje…', F(13));
+    const guardar = async () => {
+      marca.disableInteractive().setText('Guardando puntaje…');
+      try {
+        const texto = await registrarTurno(d.puntos);
+        if (marca.active) marca.setText(texto);
+      } catch {
+        if (marca.active) marca.setText('Sin publicar · toca para reintentar').setInteractive({ useHandCursor: true });
+      }
+    };
+    marca.on('pointerdown', guardar);
+    guardar();
+    boton(805, 'Ranking global', 0x445b61, ranking, 464, 150);
     const logros = this.registry.get('logros');
     if (d.exito && d.turno < TURNOS) boton(ANCHO / 2 - 140, `Siguiente turno (${d.turno + 1})`, 0x2e9e5b, () => this.scene.start('Planta', { turno: d.turno + 1 }));
     else boton(ANCHO / 2 - 140, `Reintentar turno ${d.turno}`, 0x3b7dd8, () => this.scene.start('Planta', { turno: d.turno }));
     boton(ANCHO / 2 + 140, 'Volver al título', 0x6b7480, () => { logros && logros.clear(); this.scene.start('Titulo'); });
-    this.input.keyboard.once('keydown-ENTER', () => this.scene.start('Planta', { turno: d.exito && d.turno < TURNOS ? d.turno + 1 : d.turno }));
+    const seguir = () => { if (!menuAbierto()) this.scene.start('Planta', { turno: d.exito && d.turno < TURNOS ? d.turno + 1 : d.turno }); };
+    this.input.keyboard.on('keydown-ENTER', seguir);
+    this.events.once('shutdown', () => this.input.keyboard.off('keydown-ENTER', seguir));
   }
 }

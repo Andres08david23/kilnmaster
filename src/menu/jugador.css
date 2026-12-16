@@ -1,0 +1,10 @@
+#mesa-operador { color:#f5f0e9;background:#20282c;border:1px solid #647275;border-top:4px solid #ff852b;border-radius:8px;width:min(490px,94vw);max-height:92dvh;overflow:auto;padding:18px 24px;font:16px/1.4 system-ui,sans-serif;touch-action:pan-y }
+#mesa-operador::backdrop {background:#101417d9}
+#mesa-operador h2,#mesa-operador h3 {margin:0 0 9px}
+#mesa-operador h3 {color:#ffd180}
+#mesa-operador p {margin:9px 0 14px}
+#mesa-operador button {background:#ffc36c;color:#212121;border:0;border-radius:4px;padding:8px 14px;min-height:40px;margin:6px 8px 0 0;font:600 15px system-ui;cursor:pointer}
+#mesa-operador .secundario {background:#384b51;color:white}
+#mesa-operador input {display:block;margin-top:7px;width:100%;font-size:18px;padding:8px}
+#mesa-operador table {border-collapse:collapse;width:100%;margin-bottom:10px}
+#mesa-operador td,#mesa-operador th {text-align:left;border-bottom:1px solid #47565a;padding:6px}

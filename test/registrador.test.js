@@ -67,3 +67,16 @@ test('la misma semilla produce el mismo log', () => {
   const c = generarLog({ casos: 15, semillaMarkov: 7 }).registrador.filas({ soloCerrados: true });
   assert.notDeepEqual(a, c);
 });
+
+test('el escenario controlado identifica también las cargas dañadas antes de enfriar', () => {
+  const { sim, registrador } = generarLog({ casos: 40, enfriamientoControlado: true });
+  const cerrados = registrador.casosExportables(true);
+  assert.ok(cerrados.some(c => !c.eventos.some(e => e.actividad === 'Enfriar')));
+  for (const c of cerrados) {
+    assert.equal(c.atributos.enfriamiento, 'controlado');
+    assert.equal(c.atributos.vagones, 5);
+    assert.equal(Number.isFinite(c.atributos.instanteDanoSim), c.atributos.resultado !== 'Conforme');
+  }
+  assert.equal(Object.values(registrador.resultadosCerrados()).reduce((a, b) => a + b), 40);
+  assert.ok(Math.abs(sim.resumenFase2().t - 3.888888889) < 1e-6);
+});

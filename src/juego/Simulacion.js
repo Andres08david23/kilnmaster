@@ -214,6 +214,7 @@ export class Simulacion extends Emisor {
         if (v.caso) {
           if (v.caso.abiertas[ACTIVIDAD_FASE[fase]]) this._actFin(v, ACTIVIDAD_FASE[fase], c.estado);
           v.caso.atributos.fallo = c.estado;
+          v.caso.atributos.instanteDanoSim = this.reloj.ahora;
         }
         const ev = markovJSON.eventosFase1[c.estado];
         if (v.automata.puede(ev)) this._ejecutar(v, ev, false); // evento NO controlable: pasa por δ
@@ -246,7 +247,7 @@ export class Simulacion extends Emisor {
   _abrirCaso(v) {
     const id = `VAG-${String(this.siguienteCaso++).padStart(4, '0')}`;
     const recursoVagon = `Vagon_${v.id.replace('vagon', '')}`;
-    v.caso = { id, vagon: recursoVagon, inicio: this.reloj.ahora, abiertas: {}, atributos: { vagon: recursoVagon, semilla: this.semillaMarkov, franja: `Turno_${this.turno}`, enfriamiento: 'normal' } };
+    v.caso = { id, vagon: recursoVagon, inicio: this.reloj.ahora, abiertas: {}, atributos: { vagon: recursoVagon, semilla: this.semillaMarkov, franja: `Turno_${this.turno}`, vagones: this.vagones.length, enfriamiento: this.enfriamientoControlado ? 'controlado' : 'normal' } };
     this.casosAbiertos++;
     this.emit('casoAbierto', { caso: id, t: this.reloj.ahora, atributos: v.caso.atributos });
   }
@@ -660,7 +661,7 @@ export class Simulacion extends Emisor {
 
   // Resumen de la Fase 2 para Resultados: casos, ciclo medio, resultados frente a B y pasos frente a t.
   resumenFase2() {
-    const f = this.f2, a = this.cadenaRef.absorcion();
+    const f = this.f2, a = this.cadenaRef.absorcion(this.cadenaRef.matriz(0, this.varianteMarkov));
     const tot = f.resultados.Conforme + f.resultados.Fisurado + f.resultados.Sobrecocido;
     const media = (l) => (l.length ? l.reduce((x, y) => x + y, 0) / l.length : 0);
     return {

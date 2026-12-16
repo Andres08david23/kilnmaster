@@ -1,0 +1,288 @@
+{
+  "log": "analisis/logs/controlado.csv",
+  "configuracion": {
+    "enfriamiento": "controlado",
+    "semilla": 20260101,
+    "vagones": 5,
+    "eventos_xes": 4726
+  },
+  "teoria": {
+    "estados": [
+      "Precalentando",
+      "Cociendo",
+      "Enfriando",
+      "Conforme",
+      "Fisurado",
+      "Sobrecocido"
+    ],
+    "P": [
+      [
+        0.3,
+        0.62,
+        0.0,
+        0.0,
+        0.08,
+        0.0
+      ],
+      [
+        0.0,
+        0.25,
+        0.65,
+        0.0,
+        0.04,
+        0.06
+      ],
+      [
+        0.0,
+        0.0,
+        0.4,
+        0.58,
+        0.02,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "B": [
+      [
+        0.742031746031746,
+        0.18711111111111112,
+        0.07085714285714284
+      ],
+      [
+        0.8377777777777778,
+        0.08222222222222222,
+        0.07999999999999999
+      ],
+      [
+        0.9666666666666667,
+        0.03333333333333333,
+        0.0
+      ]
+    ],
+    "t": [
+      3.8888888888888893,
+      2.777777777777778,
+      1.6666666666666667
+    ],
+    "dano": 0.25796825396825396
+  },
+  "casos": 300,
+  "eventos": 2363,
+  "variantes": 4,
+  "top_variantes": [
+    {
+      "casos": 198,
+      "traza": "Cargar_vagon -> Entrar_Z1 -> Precalentar -> Cocer -> Enfriar -> Salir_horno -> Clasificar_ladrillo -> Descargar"
+    },
+    {
+      "casos": 51,
+      "traza": "Cargar_vagon -> Entrar_Z1 -> Precalentar -> Cocer -> Reparar_vagon -> Salir_horno -> Clasificar_ladrillo -> Descargar"
+    },
+    {
+      "casos": 44,
+      "traza": "Cargar_vagon -> Entrar_Z1 -> Precalentar -> Reparar_vagon -> Salir_horno -> Clasificar_ladrillo -> Descargar"
+    },
+    {
+      "casos": 7,
+      "traza": "Cargar_vagon -> Entrar_Z1 -> Precalentar -> Cocer -> Enfriar -> Reparar_vagon -> Salir_horno -> Clasificar_ladrillo -> Descargar"
+    }
+  ],
+  "process_tree": "->( 'Cargar_vagon', 'Entrar_Z1', 'Precalentar', X( tau, ->( 'Cocer', X( tau, 'Enfriar' ) ) ), X( tau, 'Reparar_vagon' ), 'Salir_horno', 'Clasificar_ladrillo', 'Descargar' )",
+  "process_tree_ruido_02": "->( 'Cargar_vagon', 'Entrar_Z1', 'Precalentar', 'Cocer', 'Enfriar', X( tau, 'Reparar_vagon' ), 'Salir_horno', 'Clasificar_ladrillo', 'Descargar' )",
+  "descubrimiento": {
+    "DFG": {
+      "actividades": 9,
+      "arcos": 11
+    },
+    "Alpha": {
+      "transiciones": 9,
+      "lugares": 12,
+      "arcos": 23
+    },
+    "Heuristic": {
+      "actividades": 9,
+      "arcos": 10
+    },
+    "Inductive": {
+      "transiciones_visibles": 9,
+      "lugares": 10,
+      "arcos": 24
+    }
+  },
+  "conformidad": {
+    "fitness_tokens": 0.9629051151893792,
+    "trazas_que_ajustan": 68.33333333333333,
+    "fitness_alineamientos": 0.9494016376233466,
+    "precision": 0.956281638288081,
+    "casos_con_desvio": 102,
+    "casos": 300
+  },
+  "movimientos": {
+    "log: Reparar_vagon": 102,
+    "modelo: Enfriar": 95,
+    "modelo: Cocer": 44
+  },
+  "ejemplos_desvio": [
+    {
+      "caso": "VAG-0001",
+      "traza": "Cargar_vagon -> Entrar_Z1 -> Precalentar -> Reparar_vagon -> Salir_horno -> Clasificar_ladrillo -> Descargar",
+      "resultado": "Fisurado"
+    },
+    {
+      "caso": "VAG-0003",
+      "traza": "Cargar_vagon -> Entrar_Z1 -> Precalentar -> Reparar_vagon -> Salir_horno -> Clasificar_ladrillo -> Descargar",
+      "resultado": "Fisurado"
+    },
+    {
+      "caso": "VAG-0005",
+      "traza": "Cargar_vagon -> Entrar_Z1 -> Precalentar -> Reparar_vagon -> Salir_horno -> Clasificar_ladrillo -> Descargar",
+      "resultado": "Fisurado"
+    }
+  ],
+  "desempeno": {
+    "cuello_de_botella": "Entrar_Z1",
+    "espera_total_cuello_min": 207.9,
+    "tabla": [
+      {
+        "concept:name": "Entrar_Z1",
+        "casos": 300,
+        "servicio_medio": 0.0,
+        "espera_media": 0.69,
+        "espera_total": 207.9
+      },
+      {
+        "concept:name": "Salir_horno",
+        "casos": 300,
+        "servicio_medio": 0.0,
+        "espera_media": 0.52,
+        "espera_total": 156.2
+      },
+      {
+        "concept:name": "Enfriar",
+        "casos": 205,
+        "servicio_medio": 0.78,
+        "espera_media": 0.52,
+        "espera_total": 107.3
+      },
+      {
+        "concept:name": "Cocer",
+        "casos": 256,
+        "servicio_medio": 0.64,
+        "espera_media": 0.1,
+        "espera_total": 24.6
+      },
+      {
+        "concept:name": "Reparar_vagon",
+        "casos": 102,
+        "servicio_medio": 0.6,
+        "espera_media": 0.24,
+        "espera_total": 24.5
+      },
+      {
+        "concept:name": "Cargar_vagon",
+        "casos": 300,
+        "servicio_medio": 0.2,
+        "espera_media": 0.0,
+        "espera_total": 0.0
+      },
+      {
+        "concept:name": "Clasificar_ladrillo",
+        "casos": 300,
+        "servicio_medio": 0.2,
+        "espera_media": 0.0,
+        "espera_total": 0.0
+      },
+      {
+        "concept:name": "Descargar",
+        "casos": 300,
+        "servicio_medio": 0.0,
+        "espera_media": 0.0,
+        "espera_total": 0.0
+      },
+      {
+        "concept:name": "Precalentar",
+        "casos": 300,
+        "servicio_medio": 0.73,
+        "espera_media": 0.0,
+        "espera_total": 0.0
+      }
+    ],
+    "ciclo_medio_min": 4.145,
+    "ciclo_max_min": 10.2,
+    "recurso_mas_cargado": "Zona_1",
+    "uso_recurso_max_min": 217.7,
+    "uso_recursos_min": {
+      "Zona_1": 217.7,
+      "Operario": 181.2,
+      "Zona_2": 164.4,
+      "Zona_4": 159.7,
+      "Vagon_1": 0.0,
+      "Vagon_4": 0.0,
+      "Vagon_3": 0.0,
+      "Vagon_2": 0.0,
+      "Vagon_5": 0.0
+    },
+    "duracion_total_min": 281.2,
+    "casos_por_hora": 64.01137980085349
+  },
+  "pregunta_guia": {
+    "espera_media_por_token_min": {
+      "Entrar_Z1": 0.69,
+      "Cocer": 0.1,
+      "Enfriar": 0.52,
+      "Salir_horno": 0.52
+    },
+    "danos_total": 102,
+    "danos_esperados_por_B": 77.39047619047619,
+    "binomial_p": 0.001513700353715976,
+    "interpretacion_binomial": "Contraste exploratorio frente a cargas independientes en la cadena aislada; el circuito comparte recursos.",
+    "danos_durante_servicio": 73,
+    "danos_durante_espera": 29,
+    "por_resultado": {
+      "Conforme": {
+        "casos": 198,
+        "espera_previa_min": 0.8,
+        "espera_posterior_min": 0.0,
+        "espera_horno_min": 0.8,
+        "proporcion": 0.66
+      },
+      "Fisurado": {
+        "casos": 68,
+        "espera_previa_min": 0.27205882352941174,
+        "espera_posterior_min": 1.4176470588235293,
+        "espera_horno_min": 1.6897058823529412,
+        "proporcion": 0.22666666666666666
+      },
+      "Sobrecocido": {
+        "casos": 34,
+        "espera_previa_min": 0.4088235294117647,
+        "espera_posterior_min": 0.7470588235294118,
+        "espera_horno_min": 1.1558823529411764,
+        "proporcion": 0.11333333333333333
+      }
+    }
+  }
+}

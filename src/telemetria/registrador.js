@@ -72,6 +72,15 @@ export class Registrador {
     return [...this.casos.values()].filter((c) => (soloCerrados ? c.cerrado && c.completo : c.eventos.length > 0));
   }
 
+  resultadosCerrados() {
+    const totales = { Conforme: 0, Fisurado: 0, Sobrecocido: 0 };
+    for (const caso of this.casosExportables(true)) {
+      const resultado = caso.atributos.resultado;
+      totales[resultado] = (totales[resultado] || 0) + 1;
+    }
+    return totales;
+  }
+
   // Filas del log (una por actividad) ordenadas por caso y por inicio.
   filas({ soloCerrados = false } = {}) {
     const out = [];

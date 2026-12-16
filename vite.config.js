@@ -1,6 +1,8 @@
+import { rankingLocal } from './servidor/local.js';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
+  plugins: [rankingLocal],
   // OBLIGATORIO: rutas relativas para despliegue en subcarpetas del servidor
   base: './',
   build: {

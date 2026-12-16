@@ -1,3 +1,5 @@
+import { identificar, tutorial, ranking, menuAbierto } from '../menu/jugador.js';
+import { mostrarControlPantalla } from '../entrada/pantallaCompleta.js';
 // Pantalla de título: controles, opciones de la Fase 2, botón iniciar y modo rápido "Generar log".
 import { ANCHO, ALTO, CASOS_LOG } from '../config.js';
 
@@ -7,6 +9,8 @@ export class Titulo extends Phaser.Scene {
   constructor() { super('Titulo'); }
 
   create() {
+    mostrarControlPantalla('titulo');
+    this.events.once('shutdown', () => mostrarControlPantalla(null));
     this.cameras.main.fadeIn(300, 28, 26, 30);
     if (!this.registry.get('vagones')) this.registry.set('vagones', 5);
     this.add.rectangle(ANCHO / 2, ALTO / 2, ANCHO, ALTO, 0x1c1a1e);
@@ -21,14 +25,16 @@ export class Titulo extends Phaser.Scene {
       'si se fisura o se sobrecuece, el vagón se quiebra. Anticípalo con el panel.',
       'Meta: 400, 700 y 1000 puntos en 3 turnos de 180 s sin caer en deadlock',
     ];
-    this.add.text(ANCHO / 2, 210, controles.join('\n'), { ...F(13), lineSpacing: 6 }).setOrigin(0.5);
+    this.add.text(ANCHO / 2, 200, controles.join('\n'), { ...F(13), lineSpacing: 6 }).setOrigin(0.5);
     const boton = (x, y, w, texto, color, fn) => {
       const r = this.add.rectangle(x, y, w, 44, color).setInteractive({ useHandCursor: true });
       const t = this.add.text(x, y, texto, F(16, '#ffffff')).setOrigin(0.5);
-      r.on('pointerdown', fn);
+      r.on('pointerup', fn);
       return t;
     };
-    const iniciar = () => this.scene.start('Planta', { turno: 1 });
+    const iniciar = () => { if (!menuAbierto()) identificar(() => this.scene.start('Planta', { turno: 1 })); };
+    boton(ANCHO / 2 - 150, 305, 260, 'Cómo jugar', 0x445b61, () => tutorial());
+    boton(ANCHO / 2 + 150, 305, 260, 'Ranking global', 0x445b61, () => ranking());
     boton(ANCHO / 2 - 150, 360, 260, 'INICIAR', 0x2e9e5b, iniciar);
     boton(ANCHO / 2 + 150, 360, 260, `Generar log (${CASOS_LOG} casos)`, 0x3b7dd8, () => this.scene.start('GenerarLog'));
     // Opciones de la partida y del modo rápido (escenarios del análisis: base = 5 vagones; mejorado = 4 vagones)
@@ -39,7 +45,8 @@ export class Titulo extends Phaser.Scene {
       opE.setText(`Enfriamiento: ${this.registry.get('enfriamientoInicial') ? 'controlado' : 'normal'}`);
     };
     pintar();
-    this.add.text(ANCHO / 2, 480, 'Base del análisis: 5 vagones, enfriamiento normal · Mejora validada: 4 vagones (docs/GDD.md, sección 14.8)', F(11, '#7d8794')).setOrigin(0.5);
-    this.input.keyboard.once('keydown-ENTER', iniciar);
+    this.add.text(ANCHO / 2, 480, 'Laboratorio 2: usa 5 vagones y genera un registro con cada opción de enfriamiento.', F(11, '#7d8794')).setOrigin(0.5);
+    this.input.keyboard.on('keydown-ENTER', iniciar);
+    this.events.once('shutdown', () => this.input.keyboard.off('keydown-ENTER', iniciar));
   }
 }

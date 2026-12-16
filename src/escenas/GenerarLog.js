@@ -41,9 +41,10 @@ export class GenerarLog extends Phaser.Scene {
     descargar(nombreArchivo(sim.semillaMarkov, 'csv', sufijo), exportarCSV(reg.filas({ soloCerrados: true })), 'text/csv;charset=utf-8');
     descargar(nombreArchivo(sim.semillaMarkov, 'xes', sufijo), exportarXES(reg, { soloCerrados: true }), 'application/xml');
     const r = sim.resumenFase2();
+    const resultados = reg.resultadosCerrados();
     this.res.setText([
       `Listo: ${reg.contadores.cerrados} casos cerrados, ${reg.filas({ soloCerrados: true }).length} actividades (se descargaron el CSV y el XES)`,
-      `Conforme ${r.resultados.Conforme} · Fisurado ${r.resultados.Fisurado} · Sobrecocido ${r.resultados.Sobrecocido}  (B = 0,691 / 0,238 / 0,071)`,
+      `Conforme ${resultados.Conforme} · Fisurado ${resultados.Fisurado} · Sobrecocido ${resultados.Sobrecocido}  (B = ${r.B.map(p => p.toFixed(3)).join(' / ')})`,
       `χ² = ${r.chi.chi2.toFixed(2)}, gl = ${r.chi.gl}, p = ${r.chi.valorP.toFixed(3)} → ${r.chi.rechaza ? 'se rechaza P' : 'no se rechaza P'}`,
       '', 'Enter o clic: volver al título',
     ].join('\n'));

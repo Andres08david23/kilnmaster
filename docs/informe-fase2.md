@@ -1,6 +1,8 @@
-# Informe de la Fase 2: tablas de la guía (KilnMaster, proyecto 5)
+# KilnMaster · Laboratorio 2
 
-> Los números salen de `analisis/resultados_python.json`, `analisis/salidas/*_metricas.json`, `analisis/salidas/comparacion_mejora.md` y de las pruebas (`npm test`). Las celdas marcadas **[EQUIPO]** se llenan con pruebas manuales: celular, fps en su equipo, playtest con otro equipo, ProM o Disco y aula virtual.
+## Enfriamiento controlado en un horno de cinco vagones
+
+> Los números salen de `analisis/resultados_python.json`, `analisis/salidas/*_metricas.json`, `analisis/salidas/comparacion_mejora.md` y de los resultados del experimento térmico en la sección 5.9. Las celdas marcadas **[EQUIPO]** se llenan con pruebas manuales: celular, fps en su equipo, playtest con otro equipo, ProM o Disco y aula virtual.
 
 ## Equipo
 | Equipo (nombres y códigos) | Proyecto (N.º y nombre) | Fecha de sustentación |
@@ -33,54 +35,104 @@
 ## 5.4 Recursos de arte
 La tabla de recursos está en `docs/arte.md`, sección 9.5. Las capturas de la hoja de arte están en `docs/capturas-fase2/hoja-arte-*.png`.
 
-## 5.9 Minería de procesos (log base: 300 casos, 2373 actividades, 4746 eventos XES)
-### c) Descubrimiento
-| Algoritmo | Herramienta | N.º de actividades y de arcos | ¿Aparece el retrabajo o el desvío esperado? | Observación |
-|---|---|---|---|---|
-| DFG | PM4Py | 9 actividades, 11 arcos | Sí: Precalentar → Reparar (47), Cocer → Reparar (47), Enfriar → Reparar (20) | Las frecuencias coinciden con las 4 variantes del log |
-| Alpha Miner | PM4Py | 9 transiciones, 12 lugares, 23 arcos | Sí, pero mal modelado | Pone a Precalentar con dos lugares de salida en paralelo (AND) en vez de una elección (XOR): la red no es sólida |
-| Heuristic Miner (Causal Net) | PM4Py | 9 actividades, 11 relaciones | Sí, con su frecuencia | Muestra que 114 de 300 casos pasan por Reparar_vagon |
-| Inductive Miner (Process Tree y BPMN) | PM4Py | 9 transiciones visibles, 10 lugares, 20 arcos (ruido 0,2) | Sí | Ruido 0,2: `→(Cargar, Entrar_Z1, Precalentar, Cocer, Enfriar, ×(τ, Reparar), Salir, Clasificar, Descargar)`. Ruido 0: `Precalentar, ×(τ, →(Cocer, ×(τ, Enfriar))), ×(τ, Reparar)`, que es exactamente el corte por la absorción |
-| ProM o Disco | [EQUIPO] | [EQUIPO] | [EQUIPO] | Repetir con *Mine with Inductive Visual Miner* o con el mapa de Disco |
+## 5.9 Experimento térmico
 
-Figuras: `analisis/salidas/base_dfg.png`, `base_alpha.png`, `base_heuristic_causal_net.png`, `base_process_tree.png`, `base_process_tree_sin_ruido.png`, `base_bpmn.png`.
+### Diseño y unidad de análisis
 
-### d) Conformidad contra el modelo normativo
-| Métrica | Valor | Interpretación |
-|---|---|---|
-| Fitness por replay de tokens | 0,963 (68,7 % de las trazas ajustan) | El modelo explica casi todo el log; solo fallan los casos con daño |
-| Fitness por alineamientos | 0,947 | Desviación mínima pequeña: 1 a 3 movimientos por traza dañada |
-| Precisión | 0,957 | El modelo secuencial casi no permite comportamiento que no está en el log |
-| Casos con desvío (n y %) | 114 de 300 (38,0 %) | Todos son cargas Fisuradas o Sobrecocidas |
-| Desvío más frecuente y su causa | Movimiento en el log `Reparar_vagon` (114) y movimientos en el modelo `Enfriar` (94) y `Cocer` (47) | Estado de Markov absorbente: Fisurado o Sobrecocido disparan F/S, el autómata pasa a Quebrado, se repara y la carga ya no se cuece ni se enfría. **No es un error del simulador**: el modelo formal lo permite por δ |
+Cada registro sigue 300 cargas completas desde Cargar_vagon hasta Descargar. VAG-0001 identifica una vuelta y Vagon_5, el equipo reutilizado. Se fijaron cinco vagones, la política automática y la semilla térmica 20260101. Solo cambió el modo de enfriamiento. Ambos archivos XES se importaron en PM4Py. Se cruzaron las trazas y los eventos de inicio y fin con el CSV, sus recursos y sus marcas de tiempo. El resultado de clasificación coincide con el de descarga y con el atributo de la traza en los 600 recorridos.
 
-Tres casos con desvío revisados: VAG-0001 (Precalentar → Reparar_vagon, Fisurado), VAG-0004 (Cocer → Reparar_vagon, Fisurado) y VAG-0003 (Enfriar → Reparar_vagon, Fisurado).
+| Medida | Normal | Controlado |
+|---|---:|---:|
+| Casos cerrados | 300 | 300 |
+| Actividades completas en CSV | 2373 | 2363 |
+| Eventos start y complete en XES | 4746 | 4726 |
+| Cargas conformes | 186 (62,0 %) | 198 (66,0 %) |
+| Cargas fisuradas | 83 (27,7 %) | 68 (22,7 %) |
+| Cargas sobrecocidas | 31 (10,3 %) | 34 (11,3 %) |
 
-### e) Desempeño y mejora
-- **Cuello de botella:** `Entrar_Z1`, con 188,2 min de espera total y 0,63 min por caso. Las cargas esperan en el patio R2 a que Z1 libere su token: con 5 vagones en 6 posiciones solo hay un hueco.
-- **Recurso más cargado:** Zona_1, con 211,1 min de servicio.
-- **Tiempo de ciclo medio:** 3,7 min de planta (máximo 5,9).
-- **Pregunta guía.** Espera media por token: Entrar_Z1 0,63 min, Cocer 0,06, Enfriar 0,43 y Salir_horno 0,47. **Sí hay relación entre espera y daño:** el log tiene 114 cargas dañadas (38,0 %) contra 92,7 que predice B (30,9 %), con prueba binomial p = 0,009. De ellas, 90 ocurrieron durante el servicio (≈ B) y **24 con la carga ya lista, esperando el token dentro del horno**. Figura: `analisis/salidas/base_espera_vs_dano.png`.
-- **Relación con la cadena:** cada paso de espera vuelve a exponer la carga a su fila de P. Detenido cociendo, el riesgo es 0,10 por paso (1 − 0,9³ = 27 % en 3 pasos), por encima del 20,7 % de una carga que no espera.
-- **Mejora propuesta:** retirar un vagón (4 en el circuito, 2 posiciones libres) para que las cargas listas no esperen dentro del horno. Se implementó como opción del juego ("Vagones en el circuito: 4") y como `--vagones 4` en el modo rápido, con la misma semilla.
+### Referencia de Markov y bloqueo
 
-| Indicador | Log base (5 vagones) | Log mejorado (4 vagones) | Cambio (%) |
-|---|---|---|---|
-| Tiempo de ciclo medio (min) | 3,72 | 3,00 | −19,4 |
-| Espera total en el cuello de botella (Entrar_Z1, min) | 188,2 | 122,1 | −35,1 |
-| Casos cerrados en el turno (18 min de planta) | 16 | 18 | +12,5 |
-| Fitness contra el modelo normativo (alineamientos) | 0,947 | 0,955 | +0,9 |
-| Uso del recurso más cargado (Zona_1, min) | 211,1 | 192,3 | −8,9 |
-| Cargas dañadas (Fisurado + Sobrecocido) | 114 | 100 | −12,3 |
-| Daños durante la espera por token | 24 | 8 | −66,7 |
+El orden de estados es Precalentando, Cociendo, Enfriando, Conforme, Fisurado y Sobrecocido. Estos tres últimos son absorbentes. La tabla da las filas transitorias de P. Para cada estado absorbente la fila tiene un 1 en su propia columna y ceros en las demás.
 
-Con 4 vagones, la proporción de daño (33,3 %) ya no difiere de B (p = 0,38) y la producción por hora sube 5,9 %: un vagón menos produce más.
+| Fila de P | Prec. | Coc. | Enf. | Conf. | Fis. | Sob. |
+|---|---:|---:|---:|---:|---:|---:|
+| Precalentando, ambos modos | 0,30 | 0,62 | 0 | 0 | 0,08 | 0 |
+| Cociendo, ambos modos | 0 | 0,25 | 0,65 | 0 | 0,04 | 0,06 |
+| Enfriando, normal | 0 | 0 | 0,20 | 0,72 | 0,08 | 0 |
+| Enfriando, controlado | 0 | 0 | 0,40 | 0,58 | 0,02 | 0 |
+
+A partir de las submatrices transitoria Q y de salida R se resuelven (I−Q)B = R y (I−Q)t = 1. B da la probabilidad de cada desenlace y t los pasos hasta la absorción. Para una carga nueva se obtiene:
+
+| Cadena aislada | B conforme | B fisura | B sobrecocción | B daño total | t (pasos de 30 s) |
+|---|---:|---:|---:|---:|---:|
+| Normal | 0,6909 | 0,2383 | 0,0709 | 0,3091 | 3,569 |
+| Controlada | 0,7420 | 0,1871 | 0,0709 | 0,2580 | 3,889 |
+
+En el circuito, una carga lista que espera la siguiente zona sigue expuesta a pasos térmicos. El ciclo medido también incluye carga, colas, reparaciones y descarga. El daño observado fue del 38,0 % y del 34,0 %, respectivamente. Las matrices completas P, B y los vectores t de ambos escenarios están en sus archivos de métricas.
+
+### Rutas descubiertas y conformidad
+
+Los dos registros producen cuatro variantes. La tabla indica la última fase térmica antes del desvío. Todas las cargas terminan con salida del horno, clasificación y descarga.
+
+| Recorrido | Normal | Controlado |
+|---|---:|---:|
+| Completa las tres fases sin reparación | 186 | 198 |
+| Repara tras Precalentar | 47 | 44 |
+| Repara tras Cocer | 47 | 51 |
+| Repara tras Enfriar | 20 | 7 |
+
+El Process Tree principal (Inductive Miner, ruido 0) permite finalizar el tratamiento tras Precalentar o Cocer y conserva Reparar_vagon. El modelo con ruido 0,2 mantiene la reparación opcional, pero exige Cocer y Enfriar en cada recorrido. Así pierde las salidas tempranas observadas en 94 y 95 casos. El árbol sin filtro generaliza algunas elecciones: las frecuencias de las cuatro rutas se leen en la tabla. En la red normativa, VAG-0001 de ambos escenarios presenta una reparación tras precalentar y omite la cocción y el enfriamiento.
+
+![Árbol de proceso del escenario controlado, sin filtro.](../analisis/salidas/controlado_process_tree.png)
+
+![Workflow Net descubierta desde el árbol sin filtro.](../analisis/salidas/controlado_workflow_net.png)
+
+| Conformidad frente al recorrido normativo | Normal | Controlado |
+|---|---:|---:|
+| Fitness por alineamientos | 0,9466 | 0,9494 |
+| Fitness por repetición de tokens | 0,9633 | 0,9629 |
+| Precisión por repetición de tokens | 0,9570 | 0,9563 |
+| Casos con desvío por alineamientos | 114 | 102 |
+
+### Esperas y fisuras
+
+La espera se aproxima por el intervalo entre el fin de una actividad y el inicio de la siguiente. Se cuenta el hueco que desemboca en Reparar_vagon y se divide cada intervalo por la marca de tiempo del daño. Se excluyen el tiempo de servicio, incluida la reparación, y la espera en patio. Para las cargas conformes la columna «previa» abarca toda la espera dentro del horno.
+
+| Resultado | Normal previa | Normal posterior | Controlado previa | Controlado posterior |
+|---|---:|---:|---:|---:|
+| Conforme | 0,69 | 0,00 | 0,80 | 0,00 |
+| Fisurado | 0,20 | 1,10 | 0,27 | 1,42 |
+| Sobrecocido | 0,30 | 0,48 | 0,41 | 0,75 |
+
+Valores en minutos medios por carga de cada grupo. Las cargas fisuradas acumularon más espera total que las conformes, pero la mayor parte ocurrió después de la fisura. Una carga que se daña temprano también tiene menos oportunidad de acumular espera previa. Estas medias y la diferencia frente a B no establecen que la demora haya causado las fisuras. De los daños de ambos tipos, 24 de 114 en normal y 29 de 102 en controlado ocurrieron con la carga ya lista, durante la espera.
+
+### Servicio, colas y producción
+
+| Indicador en tiempo de planta | Normal | Controlado |
+|---|---:|---:|
+| Servicio medio de precalentamiento (min) | 0,70 | 0,73 |
+| Servicio medio de cocción (min) | 0,62 | 0,64 |
+| Servicio medio de enfriamiento (min) | 0,53 | 0,78 |
+| Espera acumulada antes de Entrar_Z1, patio (min) | 188,2 | 207,9 |
+| Antes de Cocer (min) | 15,2 | 24,6 |
+| Antes de Enfriar (min) | 87,6 | 107,3 |
+| Antes de Reparar_vagon (min) | 16,0 | 24,5 |
+| Antes de Salir_horno (min) | 142,4 | 156,2 |
+| Ciclo medio de carga a descarga (min) | 3,72 | 4,15 |
+| Cargas cerradas en los primeros 18 min | 16 | 8 |
+| Producción durante todo el registro (cargas/h) | 69,82 | 64,01 |
+
+El mayor tiempo acumulado de espera se encuentra en el patio en ambos escenarios. El enfriamiento controlado produjo 15 fisuras menos por 300 cargas (−5 puntos porcentuales), 3 sobrecocciones más y 12 cargas conformes adicionales. El servicio de enfriamiento se prolongó y la producción por hora cayó un 8,3 %. Una sola semilla permite reproducir esta comparación. Para estimar su variabilidad se necesitarían réplicas con otras semillas.
+
+### Archivos de evidencia
+
+En `analisis/logs/` están los dos pares CSV/XES. En `analisis/salidas/`, los prefijos `base_termico_` y `controlado_` identifican las tablas por caso y por actividad, las figuras, la red descubierta en PNML y las métricas. La tabla conjunta es `comparacion_base_termico_controlado.csv`. El análisis histórico de cinco frente a cuatro vagones permanece en `comparacion_mejora.md`.
 
 ## 5.10 Pruebas y ajuste
 ### a) Criterios del GDD
 | Criterio de aceptación | Cómo se prueba | ¿Cumple? | Observación |
 |---|---|---|---|
-| La Fase 1 sigue funcionando: autómatas, red de Petri, radar y npm test | `npm test` | Sí | 102 pruebas de la Fase 1 + 31 de la Fase 2 = 133/133 |
+| La Fase 1 sigue funcionando: autómatas, red de Petri, radar y npm test | `npm test` | Sí | 134/134, incluida la prueba del registro controlado |
 | Cada entidad cambia de estado de Markov en cada paso k y se ve en el mapa | Observar 20 pasos a ×1 | Sí | Insignia con tween de 300 ms y etiqueta flotante (`docs/capturas-fase2/`) |
 | Los estados de Markov disparan los eventos no controlables de la Fase 1 por δ | Historial del HUD / `test/fase2.test.js` | Sí | fisurar y sobrecocer, de Precalentado, Cocido o Enfriado a Quebrado |
 | El panel muestra P, π^(n), π o t iguales a Python | Comparar con resultados_python.json | Sí | `test/markov.test.js` con tolerancia 1e-6 |
@@ -147,12 +199,13 @@ Medidas de rendimiento ya aplicadas: P^n por cuadrados sucesivos y solo al cambi
 | Nombre del archivo ZIP | GrupoBR_KilnMaster_Fase2.zip [EQUIPO: confirmar N.º de grupo] |
 | Tamaño del archivo ZIP (MB) | ≈ 0,05 MB (`dist/`: index.html + un JS de 134 kB) |
 | Enlace de previsualización del aula virtual | [EQUIPO] |
-| Resultado de npm test | 133 / 133 |
+| Resultado de npm test | 134 / 134 |
 | ¿El log se descarga desde la previsualización? | [EQUIPO] (en `npm run preview` sí: Blob sin servidor) |
 
-## 5.14 b) Postmortem (borrador para que el equipo lo complete)
-1. **Qué funcionó:** validar primero en Python dio una referencia exacta (π(2), π(4), t y B de la ficha) contra la que se probó el núcleo JavaScript. El registrador escucha al núcleo, no a las escenas, así que el log es fiel por construcción.
-2. **Diferencias entre Python y el juego:** con la cadena pura no hubo ninguna (≤ 1e-6). En la partida, la proporción de cargas dañadas superó a B (38 % contra 31 %). La causa es la regla de un vagón por zona: una carga lista que espera el token sigue expuesta. Se dejó como mecánica, porque es justo la pregunta guía, y la estimación de P cuenta cada muestra de la fila para que chi-cuadrado siga siendo válido.
-3. **Qué mostró el log que no se veía jugando:** el cuello de botella está en el patio (Entrar_Z1), no dentro del horno, y retirar un vagón mejora tanto el tiempo de ciclo como la calidad.
-4. **Prompts:** ver `PROMPTS.md`, Fase 2. El agente decidió por su cuenta, y se documentó con ⚠: la regla de retención, la tecla S para el supervisor, la actividad Reparar_vagon, ESCALA_TIEMPO = 6, el umbral 0,25 y la política automática.
-5. **¿La mejora funcionó?** Sí: −19 % de tiempo de ciclo, −35 % de espera en el cuello de botella y −12 % de cargas dañadas. [EQUIPO: qué cambiarían con una semana más]
+## 5.14 Balance para la sustentación
+
+La cadena aislada explica la reducción esperada de fisuras al cambiar la fila de enfriamiento. La simulación añade restricciones de capacidad y permite medir cuánto dura el recorrido completo. El equipo puede contrastar una traza fisurada con otra conforme en el archivo de esperas por caso y seguir sus actividades en el CSV.
+
+En Chromium de escritorio se seleccionó enfriamiento controlado en el título y se pulsó Generar log. Las dos descargas coincidieron byte por byte con el CSV y el XES analizados. La captura de esta ejecución es `docs/capturas-fase2/generar-log-controlado.png`.
+
+Se ejecutaron las pruebas del proyecto, la compilación de producción, la importación de ambos XES y la minería con PM4Py 2.7.23.16, Python 3.12.16 y Graphviz 2.42.4. Las demás capturas y la corrida de 1000 pasos de la sección 5.10b proceden de la entrega anterior. Siguen pendientes de evidencia del equipo la importación en ProM o Disco, los controles en un dispositivo táctil, los FPS en el equipo de exposición y el playtest externo.
